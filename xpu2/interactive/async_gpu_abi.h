@@ -250,6 +250,28 @@ struct LaunchParams {
     Refine* refines;
     const Refine* refineIn;
     U32 refineInCount, pad2;
+
+    // mode 5, Rhea's phase one (rhea/object_warp.h, realtime only): the first hits of firstHitCount rays the host gives
+    // (firstHitRays), each as the path tracer's own (GpuBackend::trace), into firstHits. No film, no sample.
+    const surface::Ray* firstHitRays;
+    resume::Hit* firstHits;
+    U32 firstHitCount, pad4;
+    // And with a copy of Rhea's store on the card (rhea/DESIGN.md 37): each hit's lookup in it (rheaStore: a
+    // rheastore::View, rhea_store_core.h) into firstLooks (rheastore::Look a ray). Null: hits alone.
+    const void* rheaStore;
+    void* firstLooks;
+    // mode 6, Rhea's light smoothed (rhea/DESIGN.md 39): one a-trous pass over a grid of smoothNodes (rheastore::SmoothNode,
+    // rhea_store_core.h), smoothIn's light into smoothOut's (three floats a node), its settings in smoothParams
+    // (rheastore::SmoothParams); a thread a node.
+    const void* smoothNodes;
+    const float* smoothIn;
+    float* smoothOut;
+    const void* smoothParams;
+    // mode 7, Rhea Draft's lines (rhea/DESIGN.md 42): each pixel's line coverage (0 to 1, lineOut) from rays through the
+    // chief-ray camera lineCamera (a surface::Camera), by lineSettings (rheastore::LineSettings); a thread a pixel.
+    const void* lineCamera;
+    const void* lineSettings;
+    float* lineOut;
 };
 
 }  // namespace xpu2::interactive::async

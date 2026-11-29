@@ -95,6 +95,74 @@ pre-production release; since 0.5.4 it also renders headless (`moonray_xpu2 rend
 Test conditions are in the [kit history](/xpu2/interactive/KIT_ROADMAP.md) and the
 [indexer notes](/xpu2/interactive/INDEXER.md) (sections 14 and 15).
 
+## Validation & Benchmarking
+
+XPU2 claims two things: it renders the same light as MoonRay, and it renders it faster. Two tools let anyone check
+both on their own machine, against their own MoonRay. Both need a built runtime (`moonray_xpu2.exe` and its GPU
+programs) and MoonRay XPU's folder; both write an HTML report and a JSON file, and exit non-zero on a failure, so they
+can gate a build.
+
+**XPU2 Bench, the app: [`xpu2_bench_app.py`](/xpu2/interactive/xpu2_bench_app.py).** The same tools with a window:
+`python xpu2_bench_app.py` opens a page in the browser (a local server on this machine, Python's standard library
+only). Set the XPU2 runtime and MoonRay XPU's folder, make or open the test scenes, tick the scene groups and the checks,
+and press Run: the tools' output scrolls by, and a grid fills, a scene a row and a check a column, each cell passed or
+failed and a link to its report with its heat maps.
+
+**Test scenes: [`make_test_suite.py`](/xpu2/interactive/make_test_suite.py).** About 200 MoonRay scenes in 31 groups,
+made on each machine from recipes in the repository (no files to download): the published benchmark's two scenes and
+XPU2's feature scenes (lights and light filters, outputs, visibility and presence, subdivision surfaces and
+displacement, instancing, points and curves, motion blur, volumes, subsurface, the bake camera). It makes its own
+textures and environment; `manifest.json` lists every scene, its group and what it tests.
+
+```
+python make_test_suite.py scenes --moonray <MoonRay XPU folder>
+```
+
+**The gates.** XPU2 is held to the gates written into its design ([async results](/xpu2/interactive/ASYNC_RESULTS.md),
+"Quality gates"), not to bit-for-bit images:
+
+| Gate | Holds when |
+|---|---|
+| Device split | XPU2's processor and graphics-card lanes share their random numbers, so they agree within 0.0001 on every 8×8 block's mean |
+| Convergence | At 1,024 samples a pixel, against MoonRay XPU: no pixel past 0.08, no 8×8 block's mean past 0.015 |
+| Quality | At 64 samples a pixel, XPU2's error against MoonRay XPU's 1,024-sample image is no larger than MoonRay XPU's own at 64 |
+
+**Validation: [`validate.py`](/xpu2/interactive/validate.py)** ([guide](/xpu2/interactive/VALIDATING.md)) renders a
+scene and checks it four ways:
+
+| Check | What it does |
+|---|---|
+| `parity` | The same frame on the processor alone, the graphics card alone, and both: the device-split gate, with heat maps of where they differ |
+| `determinism` | The same frame twice, and on the processor at one thread and at all of them: identical |
+| `reference` | XPU2 against MoonRay XPU: the convergence gate |
+| `flags` | The built code itself: no fused multiply-add or fast-math approximation on the processor, the graphics card's approximate instructions counted per function |
+
+```
+python validate.py all --runtime <runtime-xpu2> --moonray <MoonRay XPU folder> --scene scene.rdlb --out report
+```
+
+**Benchmark: [`benchmark.py`](/xpu2/interactive/benchmark.py)** times MoonRay XPU and XPU2 on the same scenes on this
+machine: by default the two published benchmark scenes, rebuilt from their recipe so every machine renders the same
+scene, or your own. Both renderers run through the same session protocol; a frame's time is from the scene applied to
+the frame done, one warm-up and three timed runs at 12 and 1 threads, the median reported with its spread. A timing
+counts only if its images pass the quality and convergence gates. The report gives the machine, each time, the
+speed-up and each gate.
+
+```
+python benchmark.py --runtime <runtime-xpu2> --moonray <MoonRay XPU folder> --out bench
+```
+
+**What the kit found first.** On an i7-4930K, a processor without FMA, the C runtime's `fmaf` is a slow software path
+and not correctly rounded; the processor lane's pictures parted from the graphics card's in 19.8% of the dragon's
+pixels. XPU2 now computes it itself, exactly: 0.09% of pixels, and the processor lane 2.3× faster on that frame. The
+remaining pixels, single paths turning on a last bit, still fail the device-split gate; the details are in the
+[validation guide](/xpu2/interactive/VALIDATING.md#findings-28-november-2026).
+
+**Across machines.** Rhizome renders one frame on several machines; a swarm of unlike machines (Windows and macOS,
+different processors and cards) needs every machine to render a sample to the same bits. That is a planned exact mode
+for Rhizome ([Rhizome, section 7](/xpu2/interactive/RHIZOME.md#7-exact-mode-the-same-bits-on-every-machine-planned)),
+measured with `validate.py --rule exact`.
+
 ## Limits
 
 Windows only. The graphics card needs to be an NVIDIA RTX 20 series or newer; older cards, or none, render on the processor. Still on the processor: volumes whose maps read image textures, light filters, shadow linking and lobe light sets. Still handed to MoonRay XPU: a scene past its memory ceiling. Deep output covers surfaces, with the beauty and alpha; not yet volumes' segments, other deep outputs, or deep files from Rhizome. The whole list is in [section 21 of the manual](/xpu2/manual/README.md#21-not-done-yet).
@@ -129,6 +197,7 @@ The two GPU engines in MoonRay for Modo handle textures differently. XPU2 keeps 
 | Running XPU2 in Modo | [Manual: XPU2 in MoonRay for Modo](/xpu2/manual/README.md#13-xpu2-in-moonray-for-modo), [tools](/xpu2/tools/README.md) |
 | Rendering across machines from Modo (Rhizome) | [Setting it up](https://github.com/Pbaroque20/xpu2-foundation/tree/xpu2-network#setting-it-up), [MoonRay for Modo's installation guide](https://github.com/Pbaroque20/MoonRayForModo/blob/MoonLightIPR/docs/INSTALLATION.md#rendering-across-machines-with-rhizome) |
 | Building, and a frame rendered without Modo (`moonray_xpu2 render -in scene.rdla -out beauty.exr`) | [Manual: building and running](/xpu2/manual/README.md#14-building-and-running) |
+| Checking a build: the gates, validation and the benchmark against MoonRay XPU | [Validation & Benchmarking](#validation--benchmarking), [validation guide](/xpu2/interactive/VALIDATING.md) |
 
 ## Repository layout
 

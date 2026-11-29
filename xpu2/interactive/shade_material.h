@@ -7,6 +7,11 @@
 #include "shade_dwalayer.h"
 #include "shade_mapnodes.h"
 #include "curve_core.h"
+#if !defined(__CUDA_ARCH__)
+#include <cmath>
+#include <cstdint>
+#include <cstring>  // exactFmaf's bits
+#endif
 namespace xpu2 { namespace interactive { namespace shade {
 
 // A mesh's shading attributes: normals and texture coordinates, per vertex
@@ -93,11 +98,42 @@ X2_HD inline void liftToSmooth(V3& offset, V3 P, V3 corner, V3 n, float weight) 
     if (below < 0.0f) offset = offset - unit * (weight * below);
 }
 
+// a * b + c rounded once, exactly as the graphics card's fma.rn: on the card its own fmaf; on the CPU lane computed here.
+// The C runtime's fmaf, on a processor without FMA3 (an i7-4930K), is a software path that is slow (232 ns a
+// call, 59% of the CPU lane's time on the dragon) and not correctly rounded (753,117 wrong of 17.5 million against
+// __float128): the CPU lane differed from the card in 18.7% of the dragon's pixels. Here: the float product is exact
+// in double (24 + 24 bits); the sum is made in double rounded to odd (Boldo and Melquiond: a sum rounded to odd with at
+// least two more bits than the target rounds to the target correctly), then rounded once to float. 3.5 ns, 0 wrong of
+// the 17.5 million (test-results/cpu-lane-simd: fmaf_judge.cc). Built -ffp-contract=off, nothing here is fused.
+X2_HD inline float exactFmaf(float a, float b, float c) {
+#if defined(__CUDA_ARCH__)
+    return fmaf(a, b, c);
+#else
+    const double p = double(a) * double(b);  // exact
+    const double cd = double(c);
+    const double s = p + cd;
+    if (!(std::fabs(s) <= 1.79769313486231570e308)) return float(s);  // infinities and NaNs as the sum has them
+    // The sum's rounding error (TwoSum: exact).
+    const double bb = s - p;
+    const double e = (p - (s - bb)) + (cd - bb);
+    std::uint64_t u;
+    std::memcpy(&u, &s, 8);
+    if (e != 0.0 && (u & 1u) == 0) {
+        // Rounded to odd: one step toward the error makes the last bit odd.
+        u += (e > 0.0) == (s > 0.0) ? 1 : std::uint64_t(-1);
+        double t;
+        std::memcpy(&t, &u, 8);
+        return float(t);
+    }
+    return float(s);
+#endif
+}
+
 // computeTrianglePartialDerivatives (scene_rdl2 MathUtil.h).
 X2_HD inline float differenceOfProducts(float a, float b, float c, float d) {
     const float cd = c * d;
-    const float err = fmaf(-c, d, cd);
-    const float dop = fmaf(a, b, -cd);
+    const float err = exactFmaf(-c, d, cd);
+    const float dop = exactFmaf(a, b, -cd);
     return dop + err;
 }
 X2_HD inline bool trianglePartials(V3 x0, V3 x1, V3 x2, const float uv0[2], const float uv1[2], const float uv2[2], V3& dPds,
@@ -299,7 +335,8 @@ enum MaterialFlags : U32 {
     MatPolyVertices = 2,
     MatModoToonTerminator = 4,
     MatModoTransmissionRoughness = 8,
-    MatModoToonMaterial = 16
+    MatModoToonMaterial = 16,
+    MatModoCatcherMatte = 32  // a shadow catcher's modo_shadow_matte (tools/port_shadow_catcher.py)
 };  // MatPolyVertices: its maps read the hit polygon
 // maps: the material's map program (shade_maps.h), NoMapProgram for none; bindings: its own bound
 // attributes (UsdPreviewSurface; a DwaBase tree's are on its nodes).
@@ -310,6 +347,10 @@ struct MaterialRecord {
     // Its extra AOVs' pool offset (none: NoExtraAovs): their map program, their count, then each one's label, whether
     // post scatter, the register of the map its colour is bound to (MapNoRegister: none) and its colour.
     U32 extras = 0xffffffffu;
+    // The kit's shadow catcher (tools/port_shadow_catcher.py: Material's modo_shadow_catcher, modo_shadow_strength):
+    // its strength clamped to 0..1, -1 for a material that is none (or MOONRAY_MODO_SHADOW_CATCHER=0). As MoonRay reads
+    // it from the hit's own material (Intersection::mMaterial), the root's: a switch's chosen material's is not read.
+    float modoCatcher = -1.0f;
 };
 constexpr U32 NoExtraAovs = 0xffffffffu, ExtraAovFloats = 6;
 
@@ -786,6 +827,9 @@ X2_CALL U32 extraAovValues(const MaterialRecord& m, const float* pool, const Sta
 template <class Tex>
 X2_CALL U32 shadeMaterial(const MaterialRecord& m, const float* pool, const State& st, const Tex& tex, Bsdf& bsdf, float& presence,
                           DwaParams* slots, GlitterScratch* glitter = nullptr) {
+    // A shadow catcher, read from the hit's (root) material (tools/port_shadow_catcher.py; the integrator acts on it).
+    bsdf.modoCatcher = m.modoCatcher;
+    bsdf.modoMatte = (m.flags & MatModoCatcherMatte) != 0;
     const U32 status = shadeRootMaterial(m, pool, st, tex, bsdf, presence, slots, glitter);
     if (status != tex::Ready || m.extras == NoExtraAovs || bsdf.fatal || bsdf.earlyTermination) return status;
     return extraAovValues(m, pool, st, tex, bsdf);

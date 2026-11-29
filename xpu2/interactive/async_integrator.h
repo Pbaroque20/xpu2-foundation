@@ -22,6 +22,9 @@
 #include "aov_deep.h"
 #include "aov_state.h"
 #include "camera_core.h"
+#if defined(XPU2_OPENQMC)
+#include <oqmc/sobol.h>  // OpenQMC (Apache-2.0), vendored in moonlightipr/third_party/openqmc: the Bregman engine's phase 2
+#endif
 
 namespace xpu2::interactive::async {
 
@@ -221,6 +224,10 @@ struct Pending {
     // The kit's volume switches along a camera path: how much shows through the volumes passed (CryptomatteData's
     // volumeFront, sixteen bits), and MOONRAY_MODO_FOG_ALPHA's alpha pending and front (PathVertex::modoFog*).
     float cryptoFront = 1.0f, fogPending = 0.0f, fogFront = 1.0f;
+    // MOONRAY_MODO_GLASS_ALPHA (tools/port_glass_alpha.py, PathVertex::modoSeeThrough): 1 while the camera path has gone
+    // only through glossy or mirror transmission (and presence); a miss past the camera then takes its throughput out
+    // of the alpha. Set on every child as it is made (a BSDF sample's by its lobe, a subsurface exit's 0).
+    U32 seeThrough = 1;
     // The light sets of the lobes it came through (Rdl2LightSetList, at most eight: appendLobeLightSet), which a light
     // must be in to light it.
     U32 parentSets[8];
@@ -230,6 +237,10 @@ struct Pending {
     U32 heldLight = ~0u;
     float heldFar = 0.0f;
     V3 held{0, 0, 0};
+    // A path a volume's scattering started (volumeScatterIndirect), computeRadianceRecurse1 with no lobe: its ray and
+    // its presence continuations march no volume, and its hits take direct light alone, no bounce ("we check there's a
+    // lobe, to limit indirect lighting on volumes to a single bounce").
+    U32 noLobe = 0;
 };
 // The rays the GPU profile counts by kind (XPU2_PROFILE): light samples' shadow rays, BSDF samples' shadow rays, and
 // those a bounce stood for (bounce-ray reuse).
@@ -284,6 +295,40 @@ X2_HD inline U64 childBranch(U64 parent, U32 a, U32 b) {
     z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
     return z ^ (z >> 31);
 }
+// The Bregman engine's phase 2 (bregman/DESIGN.md; mixed::Config::frameCache): phase 1's radiance at a surface point P a
+// bounce reached, where P is the visible surface of a pixel phase 1 trusts (P's inverse depth that pixel's, within
+// cacheDepthTolerance) and the path reached it on the side the camera sees (N faces the ray, as resume::Hit's normal).
+X2_HD inline bool frameCacheAt(const mixed::Config& c, V3 P, V3 N, V3& C) {
+    const float* m = c.cacheToCamera;
+    const float cx = P.x * m[0] + P.y * m[3] + P.z * m[6] + m[9], cy = P.x * m[1] + P.y * m[4] + P.z * m[7] + m[10],
+                cz = P.x * m[2] + P.y * m[5] + P.z * m[8] + m[11];
+    if (!(cz < -1e-6f)) return false;
+    const float* r = c.cacheRaster;  // o.x, o.y, o.z, ex.x, ex.y, ey.x, ey.y, det
+    const float t = r[2] / cz, qx = t * cx - r[0], qy = t * cy - r[1];
+    const float fx = (qx * r[6] - qy * r[5]) / r[7], fy = (r[3] * qy - r[4] * qx) / r[7];
+    if (!(fx >= 0.0f && fy >= 0.0f && fx < float(c.width) && fy < float(c.height))) return false;
+    const float* v = c.frameCache + 4 * (size_t(U32(fy)) * c.width + U32(fx));
+    const float w = v[3];
+    if (!(w > 0.0f) || fabsf(-1.0f / cz - w) > c.cacheDepthTolerance * w) return false;
+    const surface::Matrix& e = c.camera.cameraToRender;
+    const V3 eye{e.m[3][0] / e.m[3][3], e.m[3][1] / e.m[3][3], e.m[3][2] / e.m[3][3]};
+    if (!(surface::dot(N, surface::add(eye, surface::mul(P, -1.0f))) > 0.0f)) return false;
+    C = V3{v[0], v[1], v[2]};
+    return true;
+}
+#if defined(XPU2_OPENQMC)
+// OpenQMC's Owen-scrambled Sobol sampler for a vertex past the first: a pixel's samples (index) stratified over one
+// domain a branch and bounce. The branch is a deterministic tree address (childBranch), so the same choice in every
+// sample of the pixel draws from the same domain, as MoonLightIPR's qmc.h keys its domains by the part of a bounce.
+X2_HD inline void qmcPair(const mixed::Config& c, U32 pixel, U64 index, U64 branch, U32 depth, float& a, float& b) {
+    const oqmc::SobolSampler s(int(pixel % c.width), int(pixel / c.width), int(c.seed), int(U32(index)), nullptr);
+    const U64 k = (branch ^ (U64(depth) << 48)) * 0x9e3779b97f4a7c15ull;
+    float v[2];
+    s.newDomain(int(U32(k ^ (k >> 32)) & 0x7fffffffu)).drawSample<2>(v);
+    a = fminf(fmaxf(v[0], 0.0f), 0x1.fffffep-1f);
+    b = fminf(fmaxf(v[1], 0.0f), 0x1.fffffep-1f);
+}
+#endif
 }  // namespace paths
 
 
@@ -406,6 +451,38 @@ X2_HD inline V3 visibleLightRadiance(const mixed::Config& c, const sample::Ident
             if (hitLight) *hitLight = j;
             return shade::finite3(Li) ? Li * float(hits) : V3{0, 0, 0};
         }
+    return V3{0, 0, 0};
+}
+// What a ray past the camera sees of the lights past a matte shadow catcher (tools/port_shadow_catcher.py,
+// modoCatcherBackground): those of the hit's light set its kind sees (mask, its lobe's ray mask), as its parent's BSDF
+// sample would have met them, one chosen uniformly among those it meets, its radiance times their number.
+template <class Backend>
+X2_HD inline V3 lightsPastRadiance(const mixed::Config& c, const sample::Identity& root, Backend& backend, U32 lightSet, U32 mask,
+                                   V3 origin, V3 dir, float footprint, U32 segment, U32* hitLight = nullptr) {
+    U32 hits = 0;
+    for (U32 j = 0; j < c.lightCount; ++j) {
+        const lights::Light& L = backend.light(j);
+        lights::Hit lh;
+        if (backend.inSet(lightSet, j) && (mask & L.visibilityMask) && !L.rayTerminator &&
+            lights::intersect(L, origin, nullptr, dir, 3.4028234663852886e+38f, lh)) ++hits;
+    }
+    if (!hits) return V3{0, 0, 0};
+    sample::Identity id = root;
+    id.branch = childBranch(0x5649534c49474854ull, segment, 0);
+    Stream s(id, 0, 0);
+    const float choice = s.next();
+    const U32 chosen = U32(choice * float(hits)) < hits ? U32(choice * float(hits)) : hits - 1;
+    for (U32 j = 0, seen = 0; j < c.lightCount; ++j) {
+        const lights::Light& L = backend.light(j);
+        lights::Hit lh;
+        if (!backend.inSet(lightSet, j) || !(mask & L.visibilityMask) || L.rayTerminator ||
+            !lights::intersect(L, origin, nullptr, dir, 3.4028234663852886e+38f, lh)) continue;
+        if (seen++ != chosen) continue;
+        float pdf;
+        const V3 Li = lights::eval(L, origin, dir, lh, pdf, footprint);
+        if (hitLight) *hitLight = j;
+        return shade::finite3(Li) ? Li * float(hits) : V3{0, 0, 0};
+    }
     return V3{0, 0, 0};
 }
 }  // namespace paths
@@ -1055,6 +1132,68 @@ X2_CALL void volumeScatterRegions(Backend& backend, const VolumeSpan<Lookup>& s,
         }
     }
 }
+// integrateVolumeScatteringIndirect (volume_indirect_samples above zero): each sample a distance on the ray by the steps'
+// scattering, a direction over the sphere, and from there a path of its own (computeRadianceRecurse1 with no lobe):
+// pushed on the stack with the throughput sigmaS tr ph / (n pdfDir pdfTd), no pixel weight, a diffuse and a volume
+// depth on, its rays marching no volume and its hits bouncing no further (Pending::noLobe). pv's volume depth not yet
+// one on.
+template <class Backend, class Lookup>
+X2_CALL void volumeScatterIndirect(Backend& backend, const VolumeSpan<Lookup>& s, paths::Pending* stack, U32& top) {
+    using namespace paths;
+    (void)backend;
+    const mixed::Config& c = s.c;
+    const paths::Pending& pv = s.pv;
+    const U32 n = c.volumeIndirectSamples;
+    for (U32 ts = 0; ts < n; ++ts) {
+        sample::Identity sid = s.root;
+        sid.branch = childBranch(s.volumeBranch, 0xfc00u, ts);
+        Stream ss(sid, pv.depth, 0);
+        const float ud = ss.next(), u1 = ss.next(), u2 = ss.next();
+        float pdfDensity, udRemapped;
+        const volume::Step vp = s.lookup.pick(ud, pdfDensity, udRemapped);
+        if (pdfDensity == 0.0f || volume::black(vp.sigmaS)) continue;
+        const float sigmaT = volume::lum(vp.sigmaT), t0 = vp.tStart, t1 = vp.tStart + vp.delta;
+        const float td = volume::sampleDistanceExponential(udRemapped, sigmaT, t0, t1);
+        const float pdfTd = pdfDensity * volume::pdfDistanceExponential(td, sigmaT, t0, t1);
+        if (pdfTd == 0.0f || !volume::finitef(pdfTd)) continue;
+        const V3 wi = shade::sampleSphereUniform(u1, u2);
+        const V3 trScatter = volume::times(volume::times(vp.tr, vp.trH), volume::expNeg(volume::plus(vp.sigmaT, vp.sigmaTh), td - t0));
+        const float ph = volume::phaseEval(vp.g, V3{-s.dir.x, -s.dir.y, -s.dir.z}, wi);
+        const float pdfDir = 0.0795774715459476679f;  // sOneOverFourPi
+        V3 T = volume::times(pv.T, volume::scaled(volume::times(vp.sigmaS, trScatter), ph / (float(n) * pdfDir * pdfTd)));
+        if (volume::black(T) || !volume::finitef(T.x + T.y + T.z)) continue;
+        if (top + PendingReserve >= MaxPending) {
+            sample::Identity kid = s.root;
+            kid.branch = childBranch(s.volumeBranch, 0xfc02u, ts);
+            Stream chance(kid, pv.depth, 0);
+            float keptShare = 1.0f;
+            if (!roomForChild(top, chance.next(), keptShare)) continue;
+            T = volume::scaled(T, keptShare);
+        }
+        Pending child = pv;
+        child.origin = surface::add(s.org, surface::mul(s.dir, td));
+        child.dir = wi;
+        child.T = T;
+        child.branch = childBranch(s.volumeBranch, 0xfc01u, ts);
+        child.depth = pv.depth + 1;
+        child.diffuseDepth = pv.diffuseDepth + 1;
+        child.nonMirrorDepth = pv.nonMirrorDepth + 1;
+        child.volumeDepth = pv.volumeDepth + 1;
+        child.lobeType = 0;  // no lobe: computeRadianceRecurse1's intersectRay with lobe type 0
+        child.pixelWeight = 0.0f;
+        child.lpe = s.volumeState;
+        child.lpeLight = -1;
+        child.crypto = aov::CryptoNone;  // cryptomatteFlags 0
+        child.seeThrough = 0;            // scattered in a volume (newPv.modoSeeThrough = 0)
+        child.parentSetCount = 0;        // Rdl2LightSetList()
+        child.heldLight = ~0u;
+        child.nearT = 0.0f;
+        child.farT = 3.402823466e+38f;
+        child.diff = shade::RayDiff{};  // clearDifferentials
+        child.noLobe = 1;
+        stack[top++] = child;
+    }
+}
 // approximateVolumeMultipleScattering (pv's volume depth already one on).
 template <class Backend, class Lookup>
 X2_CALL void volumeMultipleScatter(Backend& backend, const VolumeSpan<Lookup>& s, V3& radiance) {
@@ -1151,7 +1290,8 @@ X2_CALL void volumeMultipleScatter(Backend& backend, const VolumeSpan<Lookup>& s
 template <class Backend>
 X2_CALL V3 volumeRadiance(const mixed::Config& c, const sample::Identity& root, Backend& backend, paths::Pending& pv, V3 org, V3 dir,
                           float tnear, float tfar, V3* alphaTransmittance = nullptr, V3* minTransmittance = nullptr,
-                          VolumeCryptoShares* cryptoShares = nullptr, const VolumeLpe* lpe = nullptr, float* surfaceT = nullptr) {
+                          VolumeCryptoShares* cryptoShares = nullptr, const VolumeLpe* lpe = nullptr, float* surfaceT = nullptr,
+                          paths::Pending* stack = nullptr, U32* top = nullptr) {
     using namespace paths;
     V3 radiance{0, 0, 0};
     auto lpeAdd = [&](V3 contribution, int state) {
@@ -1283,6 +1423,7 @@ X2_CALL V3 volumeRadiance(const mixed::Config& c, const sample::Identity& root, 
                                                 volumeState, lpe};
         volumeScatterDirect(backend, span, radiance);
         volumeScatterRegions(backend, span, radiance);
+        if (c.volumeIndirectSamples && stack && top) volumeScatterIndirect(backend, span, stack, *top);
         ++pv.volumeDepth;
         volumeMultipleScatter(backend, span, radiance);
     }
@@ -1473,6 +1614,7 @@ X2_CALL V3 subsurfaceExitRadiance(const mixed::Config& c, const sample::Identity
             child.subsurfaceDepth = subsurfaceDepth;
             child.accumOpacity = pv.accumOpacity;
             child.lobeType = shade::Diffuse | shade::Reflection;  // the exit's Lambertian lobe
+            child.seeThrough = 0;  // scattered beneath the surface (PathIntegratorSubsurface: nextPv.modoSeeThrough = 0)
             inheritLobeSets(child, pv, backend.exitLightSet);
             child.lpe = lpeOn ? lpe->state : -1;
             child.aovPixelWeight = pv.pixelWeight;
@@ -1961,8 +2103,8 @@ X2_HD inline bool filterAllows(const Backend& backend, U32 geom, U32 light, cons
 template <class Backend>
 X2_HD inline V3 volumeRadianceCall(const mixed::Config& c, const sample::Identity& root, Backend& backend, paths::Pending& pv, V3 org, V3 dir,
                                    float tnear, float tfar, V3* alphaTransmittance, V3* minTransmittance, VolumeCryptoShares* cryptoShares,
-                                   const VolumeLpe* lpe, float* surfaceT) {
-    return volumeRadiance(c, root, backend, pv, org, dir, tnear, tfar, alphaTransmittance, minTransmittance, cryptoShares, lpe, surfaceT);
+                                   const VolumeLpe* lpe, float* surfaceT, paths::Pending* stack, U32* top) {
+    return volumeRadiance(c, root, backend, pv, org, dir, tnear, tfar, alphaTransmittance, minTransmittance, cryptoShares, lpe, surfaceT, stack, top);
 }
 template <class Backend>
 X2_HD inline V3 subsurfaceRadianceCall(const mixed::Config& c, const sample::Identity& root, Backend& backend, U32 lightSet,
@@ -1983,14 +2125,18 @@ X2_HD inline V3 volumeTransmittanceCall(const mixed::Config& c, Backend& backend
 }
 
 template <class Backend>
-X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 index, Backend& backend, Radiance& out) {
+X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 frameIndex, Backend& backend, Radiance& out) {
     using namespace paths;
     using shade::Color;
     if (pixel >= c.width * c.height || c.bsdfSamples == 0 || c.bsdfSamples > 64 || c.lightSamples == 0 || c.lightSamples > 64)
         return SampleStatus::Error;
     // A pixel sample map gives each pixel its own count: its samples past it are not taken (computeTotalNumSamples).
     const U32 pixelSpp = c.pixelSamples ? c.pixelSamples[pixel] : c.spp;
-    if (c.pixelSamples && index >= pixelSpp) return SampleStatus::Skip;
+    if (c.pixelSamples && frameIndex >= pixelSpp) return SampleStatus::Skip;
+    // A depth limit per pixel (Plan::fullSamples): a sample past the pixel's full paths stops at the first hit.
+    const U32 maxDepth = c.fullSamples && frameIndex >= c.fullSamples[pixel] ? 0u : c.maxDepth;
+    // The sample's place in its pixel's sequence (Plan::sampleBase): the frame's index past the samples the pixel had.
+    const U32 index = c.sampleBase ? frameIndex + c.sampleBase[pixel] : frameIndex;
     const sample::Identity root{pixel, index, c.seed, 0};
     float x, y;
     surface::Ray camera;
@@ -2111,11 +2257,11 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
         VolumeCryptoShares volumeShares;
         V3 volumeLight{0, 0, 0};
         float volumeSurfaceT = 3.402823466e38f;
-        if (c.volumeCount) {
+        if (c.volumeCount && !pv.noLobe) {
             const VolumeLpe volumeLpe{&at, aovs, aovDepths};
             volumeLight = volumeRadianceCall(c, root, backend, pv, ray.origin, ray.direction, ray.nearT, hit.geom == ~0u ? ray.farT : hit.t, &volumeAlphaT,
                                          &volumeMinT, cryptoVolumes ? &volumeShares : nullptr, lpeOn && pv.lpe >= 0 ? &volumeLpe : nullptr,
-                                         pv.depth == 0 ? &volumeSurfaceT : nullptr);
+                                         pv.depth == 0 ? &volumeSurfaceT : nullptr, stack, &top);
             if (backend.deferred()) return SampleStatus::Defer;
             radiance += volumeLight;
         }
@@ -2168,6 +2314,10 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
         // average of the alpha transmittance).
         if (hit.geom == ~0u && pv.depth == 0)
             alpha += (c.modoSwitches & 2u) ? pv.fogPending : pv.pixelWeight * (1.0f - (volumeAlphaT.x + volumeAlphaT.y + volumeAlphaT.z) / 3.0f);
+        // MOONRAY_MODO_GLASS_ALPHA (tools/port_glass_alpha.py, the miss handlers): a path past the camera that has gone
+        // through glass alone and hits nothing takes its throughput (reduceTransparency) out of the alpha.
+        if (hit.geom == ~0u && pv.depth > 0 && pv.seeThrough && (c.modoSwitches & 32u))
+            alpha -= (pv.T.x + pv.T.y + pv.T.z) / 3.0f;
         // This ray's footprint, for the mip levels of textured lights (the camera's, or its differentials').
         const float footprint = fromCamera ? cameraFootprint : pv.diff.valid ? dirFootprint(pv.diff.dDx, pv.diff.dDy) : lights::NoFootprint;
         // The lights the camera sees, along a primary ray (presence continuations included).
@@ -2214,6 +2364,25 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
                 if (s >= 0) aov::light(at, aovs, aovDepths, pv.T, nullptr, 0, s);
             }
             continue;  // a miss adds nothing more: lights are reached through the BSDF samples
+        }
+        // The Bregman engine's phase 2 (bregman/DESIGN.md): a bounce that reached a surface phase 1 reconstructed ends there
+        // with probability 1 - p, taking phase 1's radiance C; else it goes on carrying 1 / p and adds -C (1 - p) / p.
+        // The expectation is the path's own whatever C is (a control variate decided by Russian roulette): a poor C costs
+        // variance, never bias. Off in XPU2's own frames (no frameCache).
+        if (c.frameCache && pv.depth > 0 && c.volumeCount == 0) {
+            V3 C;
+            if (frameCacheAt(c, hit.point, hit.normal, C)) {
+                sample::Identity cid = root;
+                cid.branch = childBranch(pv.branch, 0xfa00, 0);
+                Stream cs(cid, pv.depth, 0);
+                const float p = c.cacheContinue;
+                if (cs.next() >= p) {
+                    radiance += pv.T * C;
+                    continue;
+                }
+                radiance += pv.T * C * (1.0f - 1.0f / p);
+                pv.T = pv.T * (1.0f / p);
+            }
         }
 
         shade::State st;
@@ -2411,13 +2580,56 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
             continue;
         }
         if (fabsf(presence) <= lights::Epsilon) continue;  // only the continuation counts
-        if (pv.depth == 0) alpha += pv.pixelWeight * hitAlpha;
+        // The kit's shadow catcher (tools/port_shadow_catcher.py, PathIntegratorBundled.ispc): catcher >= 0, its strength.
+        const float catcher = bsdf.modoCatcher;
+        const bool catcherMatte = catcher >= 0.0f && bsdf.modoMatte;
+        // A matte catcher seen by the camera starts with an alpha of strength (its transparency 1 - strength).
+        if (pv.depth == 0) alpha += pv.pixelWeight * (catcherMatte ? hitAlpha * catcher : hitAlpha);
         if (cryptoOn && pv.crypto >= 0) out.crypto[pv.crypto].used = 1;  // the path's radiance reaches the film
         radiance += pv.T * bsdf.selfEmission;  // self-emission
         // LPE: an emission event, with the material's label.
         if (lpeOn && !shade::isBlack(bsdf.selfEmission))
             aov::light(at, aovs, aovDepths, pv.T * bsdf.selfEmission, nullptr, 0,
                        aov::lpeNext(at, pv.lpe, aov::LpeEmission, shade::labelLpeId(bsdf.materialLabels)));
+        // A shadow catcher seen past the camera is what it wears (its emission), unlit, and the path ends there. Seen
+        // by the camera, (1 - strength) of its emission is taken outright and the rest comes back through its light
+        // samples, each its share (below); as a matte, the background in place of the emission (what the camera sees
+        // past it: the lights it sees along the ray beyond the hit, as a camera ray that hits nothing sees them,
+        // modoCatcherBackground), and the shadows in alpha. Its light path state: the camera's straight event through
+        // the catcher, then the light's (Environment background holds it); the catcher's own lighting in none.
+        // A matte seen through glass alone (a path past the camera that went only through glossy or mirror transmission,
+        // MOONRAY_MODO_GLASS_ALPHA's notion; tools/port_glass_alpha.py) is seen as from the camera: the background past
+        // it darkened by its shadows, times the path's throughput; see-through in alpha as the sky through glass is
+        // (switch on), but for its shadows: -throughput x (1 - strength) here, the unshadowed samples the rest.
+        // Any other ray past the camera (a reflection, a bounce) sees a matte the same way, by what it sees of the lights
+        // past it (lightsPastRadiance: the hit's light set, its kind's mask), its alpha left as it is.
+        const bool catcherThrough = catcherMatte && pv.depth > 0 && pv.seeThrough;
+        const bool catcherPast = catcherMatte && pv.depth > 0 && !catcherThrough;
+        const bool catcherHere = catcher >= 0.0f && (pv.depth == 0 || catcherMatte);
+        const float catcherAlphaScale = pv.depth == 0 ? pv.pixelWeight
+                                      : (catcherThrough && (c.modoSwitches & 32u)) ? (pv.T.x + pv.T.y + pv.T.z) / 3.0f : 0.0f;
+        Color catcherShown = pv.T * bsdf.selfEmission;
+        int catcherLpe = -1;
+        if (catcher >= 0.0f) {
+            if (pv.depth > 0 && !catcherMatte) continue;
+            radiance -= catcherMatte ? catcherShown : catcherShown * catcher;
+            if (catcherThrough) alpha -= catcherAlphaScale * (1.0f - catcher);
+            if (catcherMatte) {
+                catcherShown = Color{0, 0, 0};
+                U32 seenLight = ~0u;
+                if (catcherPast)
+                    catcherShown = pv.T * lightsPastRadiance(c, root, backend, backend.lightSet(hit.geom), rayMask(pv.lobeType), hit.point,
+                                                             ray.direction, footprint, pv.presenceDepth, &seenLight);
+                else if (c.visibleLights)
+                    catcherShown = pv.T * visibleLightRadiance(c, root, backend, hit.point, ray.direction, 3.4028234663852886e+38f,
+                                                               false, footprint, pv.presenceDepth, &seenLight);
+                if (lpeOn && seenLight != ~0u && pv.lpe >= 0)
+                    catcherLpe = aov::lpeNext(at, aov::lpeStraight(at, pv.lpe), aov::LpeLight, backend.light(seenLight).lpeLabel);
+                const Color outright = catcherShown * (1.0f - catcher);
+                radiance += outright;
+                if (catcherLpe >= 0 && !shade::isBlack(outright)) aov::light(at, aovs, aovDepths, outright, nullptr, 0, catcherLpe);
+            }
+        }
         const bool subsurface = bsdf.bssrdf.type != shade::BssrdfNone;
         if (subsurface && hit.epsilon > 0.0f) return SampleStatus::Error;  // subsurface scattering on curves is not ported
         if (bsdf.topCount == 0 && !subsurface) {
@@ -2429,7 +2641,7 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
 
         // indirectFlags: the lobe types whose depth limits still allow a bounce.
         U32 indirectFlags = 0;
-        if (c.bsdfSamples > 0 && c.maxDepth > 0 && pv.depth < c.maxDepth) {
+        if (c.bsdfSamples > 0 && maxDepth > 0 && pv.depth < maxDepth && !pv.noLobe) {
             if (pv.diffuseDepth < c.maxDiffuseDepth) indirectFlags |= shade::AllDiffuse;
             if (pv.glossyDepth < c.maxGlossyDepth) indirectFlags |= shade::AllGlossy;
             if (pv.mirrorDepth < c.maxMirrorDepth) indirectFlags |= shade::AllMirror;
@@ -2630,6 +2842,12 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
         };
         // A camera-depth hit's samples count toward the visibility AOVs even when they carry nothing.
         const bool visibilityHits = lpeOn && pv.depth == 0 && (at.types & aov::TypeVisibility);
+        // A shadow catcher seen by the camera (modoCatcherTotal, modoCatcherShare): its light samples are drawn twice,
+        // first (pass 1) to sum what they carry unshadowed, then (pass 2) traced, each carrying instead the catcher's
+        // emission x strength x its share of that sum (as a matte, no colour, and its share of the alpha taken back
+        // off where it is not shadowed). Pass 0: any other hit.
+        U32 catcherPass = catcherHere ? 1u : 0u;
+        Color catcherTotal{0, 0, 0};
         auto lightSamples = [&](U32 i, float selection) {
             const lights::Light& L = backend.light(i);
             const U64 lightAddress = childBranch(lightBranch, i, 0);
@@ -2645,10 +2863,14 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
                     r[0] = sample::draw(strat, sample::CameraDimensions + 2, c.sampling);
                     r[1] = sample::draw(strat, sample::CameraDimensions + 3, c.sampling);
                 }
+#if defined(XPU2_OPENQMC)
+                // Past the first hit, in the Bregman engine's phase 2: OpenQMC's stratified pair for this light here.
+                else if (pv.nonMirrorDepth < c.qmcDepth) qmcPair(c, pixel, U64(index) * nl + s, lightAddress, pv.depth, r[0], r[1]);
+#endif
                 V3 wi;
                 lights::Hit lh;
                 if (!lights::sample(L, st.P, cullN, r, wi, lh, footprint)) {
-                    if (visibilityMisses) visibilityMiss(L, 1.0f);
+                    if (visibilityMisses && catcherPass != 1) visibilityMiss(L, 1.0f);
                     continue;
                 }
                 float pdfL;
@@ -2659,7 +2881,7 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
                     Li = filterRadiance(backend, hit.geom, i, L, st.P, wi, lh.distance, pv, fid, Li);
                 }
                 if (shade::isSampleInvalid(Li, pdfL) || !(fabsf(pdfL) < 3.4e38f) || !shade::finite3(Li)) {
-                    if (visibilityMisses) visibilityMiss(L, 1.0f);
+                    if (visibilityMisses && catcherPass != 1) visibilityMiss(L, 1.0f);
                     continue;
                 }
                 const Color factor = pv.T * Li * (1.0f / (float(nl) * pdfL * selection));
@@ -2701,6 +2923,35 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
                         for (U32 k = 0; k < bsdf.topCount; ++k) lobeT[k] = lobeT[k] * scale;
                 }
                 if (!shade::finite3(t) || (shade::isExactlyZero(t) && !visibilityHits)) continue;
+                // A shadow catcher (modoCatcherTotal, modoCatcherShare): pass 1 sums the samples' contributions; pass 2
+                // gives each its share of the emission, or, as a matte, its share of the alpha (catcherAlpha) instead.
+                float catcherAlpha = 0.0f;
+                if (catcherPass == 1) {
+                    catcherTotal += t;
+                    continue;
+                }
+                if (catcherPass == 2) {
+                    const float whole = shade::luminance(catcherTotal);
+                    if (whole > 0.0f) {
+                        const float part = shade::luminance(t) / whole;
+                        const Color share{catcherTotal.x > 0.0f ? t.x / catcherTotal.x : part,
+                                          catcherTotal.y > 0.0f ? t.y / catcherTotal.y : part,
+                                          catcherTotal.z > 0.0f ? t.z / catcherTotal.z : part};
+                        t = catcherShown * share * catcher;
+                        if (catcherMatte) catcherAlpha = -catcher * catcherAlphaScale * part;
+                    } else {
+                        t = Color{0, 0, 0};
+                    }
+                    // A matte's light path expressions (modoCatcherLpe): its share of the background, under the background's
+                    // state, as the first lobe's, and nothing of the catcher's own lighting.
+                    if (catcherMatte && lpeOn) {
+                        for (U32 k = 0; k < bsdf.topCount; ++k) lobeLpe[k] = -1;
+                        if (bsdf.topCount && whole > 0.0f && catcherLpe >= 0) {
+                            lobeLpe[0] = catcherLpe;
+                            lobeT[0] = t;
+                        }
+                    }
+                }
                 const V3 shadowOrigin = toonShadowOrigin(st, curveEpsilon > 0.0f ? st.P : (shade::dot(wi, st.Ng) >= 0.0f ? above : below), wi);
                 float shadowNear = curveEpsilon > 0.0f ? curveEpsilon : 0.0f, shadowFar;
                 lightShadowSpan(L, lh.distance, shadowNear, shadowFar);
@@ -2732,6 +2983,9 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
                     }
                     radiance += t;
                 }
+                // A matte catcher's sample that reaches its light takes its share of the alpha back off (the occlusion
+                // handlers' BundledOcclRay::mModoAlpha; a presence shadow ray's always, as the presence queue fills it).
+                if (catcherAlpha != 0.0f && (kept > 0.0f || L.presenceShadows)) alpha += catcherAlpha;
                 // LPE (the occlusion queue's accumLightAovs and accumVisibilityAovs): unoccluded, each lobe's share through
                 // the volumes to its expressions, and to the unoccluded ones as it is; occluded, to the unoccluded ones only.
                 // A camera-depth hit's sample counts toward the visibility AOVs once, through the first lobe whose state
@@ -2759,12 +3013,14 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
         // computeActiveLights: the set's lights that can light the hit, the culling eased by the subsurface's reach;
         // the rest are not sampled (and count as the visibility AOVs' misses, a light's samples each).
         const float activeRadius = subsurface ? bsdf.bssrdf.maxRadius : 0.0f;
+        // Twice for a shadow catcher seen by the camera (catcherPass 1, then 2); once otherwise.
+        for (;;) {
         for (U32 i = 0; i < c.lightCount; ++i) {
             if (!backend.inSet(lightSet, i)) continue;
             const lights::Light& L = backend.light(i);
             if (!lights::canIlluminate(L, st.P, cullN, activeRadius) ||
                 (c.lightFilters && !filterAllows(backend, hit.geom, i, L, st.P, activeRadius, pv))) {
-                if (visibilityMisses) visibilityMiss(L, float(c.lightSamples));
+                if (visibilityMisses && catcherPass != 1) visibilityMiss(L, float(c.lightSamples));
                 continue;
             }
             if (treeRoot >= 0 && lights::inTree(L)) continue;
@@ -2783,11 +3039,17 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
                                        lightSamples(U32(light), pdf);
                                });
         }
+        if (catcherPass != 1) break;
+        catcherPass = 2;
+        }
 
         // BSDF samples (drawBsdfSamples, integrateBsdfSample, addIndirectAndDirectVisibleContributions).
         float albedo[3 * shade::MaxLobes];
         X2_IN_MEMORY(albedo);
         for (U32 k = 0; k < 3 * shade::MaxLobes; ++k) albedo[k] = 0.0f;
+        // A shadow catcher seen by the camera spawns no bounces (doIndirect off for its samples), and its BSDF samples'
+        // shadow rays carry nothing (modoCatcherShare); their light path expressions are as they were.
+        const bool bsdfIndirect = doIndirect && !catcherHere;
         // The BSDF samples out of line (X2_OUT_OF_LINE); a full stack of pending paths ends the sample as before.
         [&]() X2_OUT_OF_LINE {
         for (U32 k = 0; k < bsdf.topCount; ++k) {
@@ -2796,7 +3058,7 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
             const U32 nk = lobeSamples[k];
             const bool mirror = (lobe.type & shade::Mirror) != 0, hair = (lobe.flags & shade::FlagHair) != 0;
             const U32 lobeMask = lights::lobeRayMask(lobe.type);
-            const bool lobeIndirect = shade::matchesFlags(lobe.type, indirectFlags) || (hair && pv.hairDepth < c.maxHairDepth);
+            const bool lobeIndirect = shade::matchesFlags(lobe.type, indirectFlags) || (hair && pv.hairDepth < c.maxHairDepth && !pv.noLobe);
             const U64 lobeBranch = childBranch(pv.branch, k, 0xffff);
             // MOONRAY_MODO_TOON_ALBEDO (Aov.cc): a toon diffuse lobe's own albedo, not its samples' f / pdf.
             const bool toonAlbedo = (c.modoSwitches & 1u) && lobe.kind == shade::KindToon;
@@ -2819,6 +3081,10 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
                     r1 = sample::draw(strat, sample::CameraDimensions, c.sampling);
                     r2 = sample::draw(strat, sample::CameraDimensions + 1, c.sampling);
                 }
+#if defined(XPU2_OPENQMC)
+                // Past the first hit, in the Bregman engine's phase 2: OpenQMC's stratified pair for this lobe here.
+                else if (!mirror && pv.nonMirrorDepth < c.qmcDepth) qmcPair(c, pixel, U64(index) * nk + i, lobeBranch, pv.depth, r1, r2);
+#endif
                 V3 wi;
                 float pdf;
                 const Color f = shade::lobeSample(bsdf, record, slice, r1, r2, wi, pdf);
@@ -2874,7 +3140,7 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
                 // A ray termination light reached with no bounce left lights a (non-hair) transmission lobe alone,
                 // unoccluded (addDirectVisibleBsdfLobeSampleContribution).
                 bool forceUnoccluded = false;
-                if (lightHit && !doIndirect && backend.light(lightIndex).rayTerminator) {
+                if (lightHit && !bsdfIndirect && backend.light(lightIndex).rayTerminator) {
                     if (!shade::matchesFlags(lobe.type, shade::AllTransmission) || hair) {
                         lightHit = false;
                         direct = Color{0, 0, 0};
@@ -2882,9 +3148,9 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
                         forceUnoccluded = true;
                     }
                 }
-                if (!lightHit && !doIndirect) continue;  // an invalid sample (integrateBsdfSample)
+                if (!lightHit && !bsdfIndirect) continue;  // an invalid sample (integrateBsdfSample)
                 if (clampHere) direct = smartClamp(direct, c.clampValue);
-                Color indirect = doIndirect ? pt : Color{0, 0, 0};
+                Color indirect = bsdfIndirect ? pt : Color{0, 0, 0};
                 if (rr) {
                     float scale;
                     if (!roulette(fmaxf(shade::luminance(direct), shade::luminance(indirect)), c.rrThreshold, u, scale)) continue;
@@ -2943,11 +3209,12 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
                         tr = volumeTransmittanceCall(c, backend, vs, shadowFrom, wi, shadowNear, shadowFar, 1.0f, int(pv.depth) + 1);
                         direct = direct * tr;
                     }
-                    radiance += direct;
+                    if (!catcherHere) radiance += direct;
                 }
                 // LPE: the light the sample reached (addDirectVisibleBsdfLobeSampleContributionBundled; held: when the
                 // bounce is traced).
-                if (lpeOn && !held && lightHit && !shade::isBlack(directBefore) && shade::finite3(directBefore)) {
+                // A matte shadow catcher's lighting is in none (modoCatcherLpe): it shows the background.
+                if (lpeOn && !held && lightHit && !catcherMatte && !shade::isBlack(directBefore) && shade::finite3(directBefore)) {
                     const int state = aov::lpeNext(at, aov::lpeScatter(at, pv.lpe, lobe.type, lobeLpeLabel(lobe)), aov::LpeLight,
                                                    backend.light(lightIndex).lpeLabel);
                     const bool presenceShadows = backend.light(lightIndex).presenceShadows;
@@ -3000,6 +3267,8 @@ X2_HD inline SampleStatus integratePaths(const mixed::Config& c, U32 pixel, U32 
                 child.volumeDepth = pv.volumeDepth + 1;
                 child.accumOpacity = opacity;
                 child.lobeType = lobe.type;
+                // MOONRAY_MODO_GLASS_ALPHA: still seen through glass alone (a glossy or mirror transmission lobe).
+                child.seeThrough = pv.seeThrough && (lobe.type & shade::Transmission) && (lobe.type & (shade::Glossy | shade::Mirror)) ? 1u : 0u;
                 inheritLobeSets(child, pv, lobe.lightSet);
                 // computeMinRoughness: the path's roughness floor for later hair lobes.
                 child.minRoughness[0] = child.minRoughness[1] = 0.0f;
@@ -3137,6 +3406,10 @@ X2_HD inline U32 tilePixel(U32 tile, U32 position, U32 width, U32 height, const 
     if (p == ~0u) return p;
     const int x = int(p % width), y = int(p / width);
     return x >= viewport[0] && y >= viewport[1] && x < viewport[2] && y < viewport[3] ? p : ~0u;
+}
+// A uniform chunk's pixel: from the gather tiles where the plan lists them (Plan::gather), else the image's tile.
+X2_HD inline U32 chunkPixel(const U32* gather, U32 tile, U32 position, U32 width, U32 height, const int* viewport) {
+    return gather ? gather[tile * TilePixels + position] : tilePixel(tile, position, width, height, viewport);
 }
 
 }  // namespace xpu2::interactive::async

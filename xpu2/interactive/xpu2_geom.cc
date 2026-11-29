@@ -46,7 +46,12 @@
 #include <cstring>
 #include <exception>
 #include <memory>
+#include <condition_variable>
+#include <deque>
+#include <functional>
+#include <future>
 #include <mutex>
+#include <thread>
 #include <string>
 #include <vector>
 
@@ -71,6 +76,11 @@
 #include <moonray/rendering/geom/prim/TriMesh.h>
 #undef private
 #undef protected
+
+// Displaced hard edges (MOONRAY_MODO_DISPLACED_HARD_EDGES): the same corner normals MoonRay's PolyMesh makes
+// (tools/port_displaced_hard_edges.py), from the same rule. XPU2's runtime loads the pinned reference MoonRay's geometry
+// library, which has not the patch: the corners are made here, after its tessellation.
+#include "../../native-port/modo_hard_edges.h"
 
 namespace {
 using namespace moonray;
@@ -276,6 +286,62 @@ void fail(char* error, unsigned size, const std::string& why) {
         error[size - 1] = 0;
     }
 }
+
+// MoonRay's tessellation on one thread of this library's, for the process's life (XPU2_GEOM_THREAD=0: on the caller's).
+// MoonRay hands each thread its update-phase state by the order it first asks (ThreadLocalState.cc getFrameUpdateTLS):
+// as many as its TBB threads, then four more at most (MAX_OVERFLOW_POOL_SIZE), and past them the assertion ends the
+// process. The session tessellated from threads of its own that come and go (a preparation's worker, the coarse first
+// pass's full plan), and oneTBB lets its workers go with the last thread that used them, so that each later
+// tessellation came with new threads: a scene of four displaced subdivision surfaces ended at its first displacement
+// edit, and at its coarse first pass's full plan (2026-11-26). One thread that stays keeps TBB's workers too.
+template <class Fn>
+int onGeometryThread(Fn&& fn) {
+    static const bool on = [] {
+        const char* v = std::getenv("XPU2_GEOM_THREAD");
+        return !(v && v[0] == '0');
+    }();
+    if (!on) return fn();
+    struct Queue {
+        std::mutex lock;
+        std::condition_variable wake;
+        std::deque<std::function<void()>> jobs;
+        std::thread::id id;
+    };
+    // Never destroyed: the process's end takes the thread with it (a joinable std::thread destroyed would terminate).
+    static Queue* queue = [] {
+        auto* q = new Queue;
+        std::thread worker([q] {
+            for (;;) {
+                std::function<void()> job;
+                {
+                    std::unique_lock<std::mutex> hold(q->lock);
+                    q->wake.wait(hold, [q] { return !q->jobs.empty(); });
+                    job = std::move(q->jobs.front());
+                    q->jobs.pop_front();
+                }
+                job();
+            }
+        });
+        q->id = worker.get_id();
+        worker.detach();
+        return q;
+    }();
+    if (std::this_thread::get_id() == queue->id) return fn();
+    std::promise<int> done;
+    std::future<int> result = done.get_future();
+    {
+        std::lock_guard<std::mutex> hold(queue->lock);
+        queue->jobs.emplace_back([&] {
+            try {
+                done.set_value(fn());
+            } catch (...) {
+                done.set_exception(std::current_exception());
+            }
+        });
+    }
+    queue->wake.notify_one();
+    return result.get();
+}
 }  // namespace
 
 // RenderContext's start: MoonRay's standard attribute keys and its thread local states, once.
@@ -294,7 +360,7 @@ void prepareMoonRay() {
     });
 }
 
-extern "C" __declspec(dllexport) int x2SubdTessellate(const X2SubdInput* in, X2SubdOutput* out, char* error, unsigned errorSize) {
+static int subdTessellateHere(const X2SubdInput* in, X2SubdOutput* out, char* error, unsigned errorSize) {
     const char* stage = "the standard attributes";
     try {
         prepareMoonRay();
@@ -535,10 +601,11 @@ void leafBlocks(const openvdb::FloatTree& tree, X2VdbGrid* out) {
 }
 
 // MOONRAY_MODO_SCALAR_EMISSION (MoonRay's patched VdbVolume, tools/port_scalar_emission.py): a float emission grid glows grey.
+// On unless the variable is 0, as MoonRay reads it (unset, as the kit's preference).
 bool modoScalarEmission() {
     static const bool on = [] {
         const char* value = std::getenv("MOONRAY_MODO_SCALAR_EMISSION");
-        return value && value[0] == '1';
+        return !value || value[0] != '0';
     }();
     return on;
 }
@@ -1019,7 +1086,7 @@ void polyAttribute(const PolyCorners& pc, const std::vector<int>& baseOf, const 
     else polyTyped<float>(pc, baseOf, a, out);
 }
 
-extern "C" __declspec(dllexport) int x2PolyTessellate(const X2PolyInput* pin, X2PolyOutput* out, char* error, unsigned errorSize) {
+static int polyTessellateHere(const X2PolyInput* pin, X2PolyOutput* out, char* error, unsigned errorSize) {
     const char* stage = "the standard attributes";
     try {
         prepareMoonRay();
@@ -1055,10 +1122,17 @@ extern "C" __declspec(dllexport) int x2PolyTessellate(const X2PolyInput* pin, X2
             for (unsigned i = 0; i < in->uvCount; ++i) uv[i] = Vec2f(in->uvs[2 * i], in->uvs[2 * i + 1]);
             table.addAttribute(shading::StandardAttributes::sSt, rate, std::move(uv));
         }
+        // The corner normals as given, for a displaced mesh's hard edges (modo_hard_edges.h): carried through MoonRay's
+        // own splitting of n-gons and its tessellation as an attribute of their own, where PolyMesh drops the normals.
+        static const shading::TypedAttributeKey<Vec3f> givenKey("modo_hard_edges_given");
+        bool hardEdges = false;
         if (in->normalCount) {
             const shading::AttributeRate rate(geom::pickRate(rdlGeometry, "normal_list", in->normalCount, rates));
             std::vector<Vec3f> n(in->normalCount);
             for (unsigned i = 0; i < in->normalCount; ++i) n[i] = Vec3f(in->normals[3 * i], in->normals[3 * i + 1], in->normals[3 * i + 2]);
+            hardEdges = in->enableDisplacement != 0 && (in->displace != nullptr || in->displaceWith != nullptr) && modo_hard_edges::on() &&
+                        (rate == shading::RATE_FACE_VARYING || rate == shading::RATE_UNIFORM);
+            if (hardEdges) table.addAttribute(givenKey, rate, std::vector<Vec3f>(n));
             table.addAttribute(shading::StandardAttributes::sNormal, rate, std::move(n));
         }
         for (unsigned k = 0; k < in->attributeCount; ++k) addAttribute(table, in->attributes[k]);
@@ -1209,7 +1283,54 @@ extern "C" __declspec(dllexport) int x2PolyTessellate(const X2PolyInput* pin, X2
         });
         // The shading normals: a vertex's (displacement's smooth normals, at up to two time steps), else a corner's.
         const auto& normalKey = shading::StandardAttributes::sNormal;
-        if (attributes->isSupported(normalKey)) {
+        // A displaced mesh's hard edges (modo_hard_edges.h): each corner's own normal where a point's faces disagreed as
+        // given, made as PolyMesh makes them before it turns a reversed mesh's faces over (on the faces' first order,
+        // from the points' normals as they were; then turned over and negated with the rest).
+        std::vector<Vec3f> hardCorners;
+        size_t hardSteps = 0;
+        if (hardEdges && attributes->isSupported(givenKey) && attributes->isSupported(normalKey) &&
+            attributes->getRate(normalKey) == shading::RATE_VERTEX) {
+            const shading::AttributeRate givenRate = attributes->getRate(givenKey);
+            const bool reversed = impl->getIsNormalReversed();
+            std::vector<uint32_t> first(impl->mIndices.begin(), impl->mIndices.end());
+            if (reversed)
+                for (size_t f = 0; f < faces; ++f) std::reverse(first.begin() + std::ptrdiff_t(f * nt), first.begin() + std::ptrdiff_t((f + 1) * nt));
+            std::vector<Vec3f> baseCorners(baseFaces * nb);
+            for (size_t b = 0; b < baseFaces; ++b)
+                for (size_t k = 0; k < nb; ++k)
+                    baseCorners[b * nb + k] = givenRate == shading::RATE_UNIFORM ? attributes->getUniform(givenKey, b)
+                                                                                  : attributes->getFaceVarying(givenKey, b, reversed ? nb - 1 - k : k);
+            const std::vector<Vec3f> keys = modo_hard_edges::givenAtCorners(faces, nt, tessellated, quadBase, impl->mTessellatedToBaseFace.data(),
+                                                                            impl->mFaceVaryingUv.data(), baseCorners.data(), nb);
+            hardSteps = attributes->getTimeSampleCount(normalKey);
+            hardCorners = modo_hard_edges::cornerNormals(
+                faces, nt, first.data(), vertexCount, hardSteps, keys,
+                [&](uint32_t v, size_t t) {
+                    const float* q = (const float*)&impl->mVertices(v, t);
+                    return Vec3f(q[0], q[1], q[2]);
+                },
+                [&](uint32_t v, size_t t) {
+                    const Vec3f n = attributes->getVertex(normalKey, v, int(t));
+                    return reversed ? -n : n;
+                });
+            if (reversed) {
+                modo_hard_edges::reverseCorners(hardCorners, nt, hardSteps);
+                for (Vec3f& n : hardCorners) n = -n;
+            }
+        }
+        if (!hardCorners.empty()) {
+            out->normalKind = 4;
+            out->normalSteps = unsigned(hardSteps);
+            out->normals = new float[12 * faces * hardSteps];
+            for (size_t t = 0; t < hardSteps; ++t)
+                forEach(faces, [&](size_t f) {
+                    for (size_t c = 0; c < 4; ++c) {
+                        const Vec3f n = hardCorners[(f * nt + (c < nt ? c : nt - 1)) * hardSteps + t];
+                        float* o = out->normals + 3 * (t * faces * 4 + 4 * f + c);
+                        o[0] = n.x, o[1] = n.y, o[2] = n.z;
+                    }
+                });
+        } else if (attributes->isSupported(normalKey)) {
             if (attributes->getRate(normalKey) == shading::RATE_VERTEX) {
                 out->normalKind = 3;
                 out->normalSteps = unsigned(std::max<size_t>(1, std::min<size_t>(attributes->getTimeSampleCount(normalKey), 2)));
@@ -1246,6 +1367,15 @@ extern "C" __declspec(dllexport) int x2PolyTessellate(const X2PolyInput* pin, X2
         fail(error, errorSize, std::string("in ") + stage + ": an unknown exception");
     }
     return 0;
+}
+
+// Both tessellations on the library's own thread (onGeometryThread), the caller waiting.
+extern "C" __declspec(dllexport) int x2SubdTessellate(const X2SubdInput* in, X2SubdOutput* out, char* error, unsigned errorSize) {
+    return onGeometryThread([&] { return subdTessellateHere(in, out, error, errorSize); });
+}
+
+extern "C" __declspec(dllexport) int x2PolyTessellate(const X2PolyInput* pin, X2PolyOutput* out, char* error, unsigned errorSize) {
+    return onGeometryThread([&] { return polyTessellateHere(pin, out, error, errorSize); });
 }
 
 extern "C" __declspec(dllexport) void x2PolyFree(X2PolyOutput* out) {

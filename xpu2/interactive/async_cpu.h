@@ -1110,20 +1110,25 @@ struct CpuBackend {
             rtcInitIntersectArguments(&args);
             rtcIntersect1(s.volumes, &h, &args);
             if (h.hit.geomID == RTC_INVALID_GEOMETRY_ID) break;
-            const float th = h.ray.tfar;
-            // A placed mesh's bounds (an instance, addVolumeInstance): its index the instance's, its normal through the
-            // instance's normal transform, and its gate met by the ray in its data's space.
+            // A placed mesh's bounds (an instance, addVolumeInstance): its index the instance's, and its gate met by the
+            // ray in its data's space.
             const U32 geom = h.hit.instID[0] != RTC_INVALID_GEOMETRY_ID ? h.hit.instID[0] : h.hit.geomID;
             const cpu::Mesh& entry = s.plan->meshes[geom];
             const bool placed = h.hit.instID[0] != RTC_INVALID_GEOMETRY_ID && entry.instance;
-            if (placed) {
-                const float* n = entry.normalToWorld;
-                const float nx = h.hit.Ng_x, ny = h.hit.Ng_y, nz = h.hit.Ng_z;
-                h.hit.Ng_x = nx * n[0] + ny * n[3] + nz * n[6];
-                h.hit.Ng_y = nx * n[1] + ny * n[4] + nz * n[7];
-                h.hit.Ng_z = nx * n[2] + ny * n[5] + nz * n[8];
-            }
             const cpu::MeshData& md = *entry.data;
+            // The crossing worked out again from the triangle Embree names, as a surface hit is (resume::geometryHit) and
+            // as the GPU lane works its crossings out (GpuBackend::volumeCrossings): its distance and its side from the
+            // placed triangle, not Embree's own distance and normal. The lanes' traversals round a distance differently,
+            // and a march's stretches, transmittances and distance samples all start from these distances (the fog's
+            // lanes differed in 12,876 values, up to 0.00087).
+            if (h.hit.primID >= md.triangles.size()) break;
+            const auto& tri = md.triangles[h.hit.primID];
+            const surface::V3 a = vertexOf(geom, md, tri.a), b = vertexOf(geom, md, tri.b), c = vertexOf(geom, md, tri.c);
+            const surface::Ray ray{o, d, {}, {}, t, INFINITY};
+            resume::Hit hit;
+            if (!resume::geometryHit(hit, ray, a, b, c)) break;
+            const float th = hit.t;
+            const surface::V3 ng = surface::cross(surface::add(b, surface::mul(a, -1.0f)), surface::add(c, surface::mul(a, -1.0f)));
             if (md.gate) {
                 U32 g = 0;
                 while (g < gateCount && gateGeom[g] != geom) ++g;
@@ -1153,7 +1158,7 @@ struct CpuBackend {
                 }
             }
             const U32 v = U32(entry.volume);
-            const U32 flags = d.x * h.hit.Ng_x + d.y * h.hit.Ng_y + d.z * h.hit.Ng_z < 0.0f ? volume::Entry : volume::Exit;
+            const U32 flags = surface::dot(d, ng) < 0.0f ? volume::Entry : volume::Exit;
             if (!(n > 0 && x[n - 1].t == th && x[n - 1].volume == v && x[n - 1].flags == flags)) x[n++] = volume::Crossing{th, v, flags};
             t = th + fmaxf(1e-6f, th * 1e-6f);
         }
@@ -1548,6 +1553,57 @@ private:
     std::atomic<size_t> size_{0};
 };
 
+// Where the GPU has handed samples on and they still wait, each 8-pixel tile's count, for a host's outlines of the work
+// (the kit draws them over the picture): the samples it deferred to the CPU lane (stand-ins) not yet rendered there,
+// and its provisional samples (partial shading) not yet rendered again in full, by the CPU lane or by the GPU once
+// their texture tiles have landed. Counted up by the feeder as it takes them from a launch, before they are queued,
+// and down as each is rendered; read from any thread.
+struct HandoffTiles {
+    enum Kind : U32 { Deferred = 0, Provisional = 1 };
+    // A frame's start, before any sample is handed on: every count back to none.
+    void reset(U32 width, U32 height) {
+        const U32 tilesX = (width + TileSize - 1) / TileSize, tiles = tilesX * ((height + TileSize - 1) / TileSize);
+        if (tiles != tiles_)
+            for (auto& c : counts_) c.reset(new std::atomic<U32>[tiles]);
+        tiles_ = tiles;
+        width_ = width;
+        tilesX_ = tilesX;
+        for (auto& c : counts_)
+            for (U32 t = 0; t < tiles; ++t) c[t].store(0, std::memory_order_relaxed);
+        for (auto& w : waiting_) w.store(0, std::memory_order_release);
+    }
+    U32 tileOf(U32 pixel) const { return (pixel / width_ / TileSize) * tilesX_ + (pixel % width_) / TileSize; }
+    // One sample of a pixel handed on (+1), or rendered (-1).
+    void handed(Kind kind, U32 pixel) { change(kind, pixel, 1); }
+    void rendered(Kind kind, U32 pixel) { change(kind, pixel, -1); }
+    // The tiles where samples of a kind wait, in ascending order.
+    void tiles(Kind kind, std::vector<U32>& out) const {
+        out.clear();
+        if (!waiting_[kind].load(std::memory_order_acquire)) return;
+        for (U32 t = 0; t < tiles_; ++t)
+            if (counts_[kind][t].load(std::memory_order_relaxed)) out.push_back(t);
+    }
+    U64 waiting(Kind kind) const { return waiting_[kind].load(std::memory_order_acquire); }
+
+private:
+    void change(Kind kind, U32 pixel, int by) {
+        const U32 t = tileOf(pixel);
+        if (t >= tiles_) return;
+        if (by > 0) {
+            counts_[kind][t].fetch_add(1, std::memory_order_relaxed);
+            waiting_[kind].fetch_add(1, std::memory_order_release);
+            return;
+        }
+        // Never below none (a sample rendered that was never counted: none should be). The total is the tiles' sum.
+        U32 v = counts_[kind][t].load(std::memory_order_relaxed);
+        while (v && !counts_[kind][t].compare_exchange_weak(v, v - 1, std::memory_order_relaxed)) {}
+        if (v) waiting_[kind].fetch_sub(1, std::memory_order_release);
+    }
+    std::unique_ptr<std::atomic<U32>[]> counts_[2];
+    std::atomic<U64> waiting_[2] = {};
+    U32 tiles_ = 0, width_ = 1, tilesX_ = 1;
+};
+
 struct CpuCounters {
     std::atomic<U64> samples{0}, chunks{0}, retried{0}, steals{0}, moves{0}, idleSpins{0}, refined{0};
     std::atomic<U32> failures{0};
@@ -1581,8 +1637,12 @@ struct CpuCounters {
 // Renders one claimed chunk on the CPU into the host film and returns the samples
 // rendered. With pass tables (adaptive frames) only the tile's active pixels are
 // rendered, each from its own sample-index base.
+// cancel: the frame given up (the next camera move has come): the chunk stops between two samples, the samples it has
+// into the film as any (each pixel's mean over those it holds). Finished whole, a heavy scene's chunk had kept the next move
+// waiting 0.5 to 2.4 s for the CPU's workers (the user's car, 2026-11-22: "a camera move in that car scene takes about 2-3
+// seconds to update").
 inline U64 renderChunk(const CpuScene& scene, const mixed::Config& config, const Chunk& chunk, HostFilm& film,
-                       CpuCounters& counters, PassTables* tables = nullptr) {
+                       CpuCounters& counters, PassTables* tables = nullptr, const std::atomic<bool>* cancel = nullptr) {
     CpuBackend backend{scene};
     U32 pixels[TilePixels], counts[TilePixels] = {}, base[TilePixels] = {};
     double sums[TilePixels][4] = {}, odd[TilePixels][4] = {};
@@ -1618,13 +1678,18 @@ inline U64 renderChunk(const CpuScene& scene, const mixed::Config& config, const
         first = chunkOffset(chunk);
     }
     for (U32 p = 0; p < TilePixels; ++p) {
-        pixels[p] = (mask >> p & 1) ? tilePixel(chunk.tile, p, config.width, config.height, config.viewport) : ~0u;
+        pixels[p] = (mask >> p & 1) ? chunkPixel(tables ? nullptr : config.gather, chunk.tile, p, config.width, config.height, config.viewport) : ~0u;
         if (tables && pixels[p] != ~0u) base[p] = tables->bases[chunkPass(chunk) % PassSlots][pixels[p]];
     }
     U64 skipped = 0;
-    for (U32 s = 0; s < chunk.count; ++s)
+    bool stopped = false;
+    for (U32 s = 0; s < chunk.count && !stopped; ++s)
         for (U32 p = 0; p < TilePixels; ++p) {
             if (pixels[p] == ~0u) continue;
+            if (cancel && cancel->load(std::memory_order_relaxed)) {
+                stopped = true;
+                break;
+            }
             Radiance r;
             if (C) {
                 r.aov = sampleAov.data();
@@ -1702,8 +1767,12 @@ public:
     CpuLane(const CpuLane&) = delete;
 
     // Starts a frame. Workers from the last frame are parked first.
+    // handoff: where the GPU's deferred and provisional samples wait, counted down as the workers render them (null: not counted).
+    // stopMidChunk: a stop leaves the workers' chunks part way (realtime frames alone, renderChunk's cancel); else they
+    // finish the chunks in hand, as renders always have.
     void begin(const mixed::Config& config, Grid& grid, HostFilm& film, RetryQueue& retries, PassTables* tables = nullptr,
-               RefineQueue* refines = nullptr) {
+               RefineQueue* refines = nullptr, HandoffTiles* handoff = nullptr, bool stopMidChunk = false) {
+        stopMidChunk_ = stopMidChunk;
         while (parked_.load(std::memory_order_acquire) != workers_.size()) std::this_thread::yield();
         counters.samples = counters.chunks = counters.retried = counters.steals = counters.moves = counters.idleSpins = 0;
         counters.refined = 0;
@@ -1722,6 +1791,7 @@ public:
             film_ = &film;
             retries_ = &retries;
             refines_ = refines;
+            handoff_ = handoff;
             tables_ = tables;
             idle_.store(unsigned(workers_.size()), std::memory_order_release);
             closing_.store(false, std::memory_order_release);
@@ -1800,6 +1870,7 @@ private:
                 if (size_t n = retries.pop(retry, 64)) {
                     CpuBackend backend{scene_};
                     for (size_t i = 0; i < n; ++i) {
+                        if (stopMidChunk_ && cancelled_.load(std::memory_order_relaxed)) break;  // given up: the rest left
                         // An adaptive frame counts the sample in its pass, rendered or not (as the GPU counts its own).
                         if (tables_) tables_->cpuDone[retry[i].pass].fetch_add(1, std::memory_order_relaxed);
                         Radiance r;
@@ -1819,6 +1890,7 @@ private:
                             r.aovBackup = retryBackup.data();
                         }
                         const SampleStatus status = integrateCpu(config_, retry[i].pixel, retry[i].index, backend, r);
+                        if (handoff_) handoff_->rendered(HandoffTiles::Deferred, retry[i].pixel);
                         if (status == SampleStatus::Skip) continue;
                         if (status != SampleStatus::Done) {
                             counters.failed(status, retry[i].pixel);
@@ -1839,6 +1911,7 @@ private:
                 if (size_t n = refines_->pop(refine, 16)) {
                     CpuBackend backend{scene_};
                     for (size_t i = 0; i < n; ++i) {
+                        if (stopMidChunk_ && cancelled_.load(std::memory_order_relaxed)) break;  // given up: the rest left
                         if (tables_) tables_->cpuDone[refine[i].pass].fetch_add(1, std::memory_order_relaxed);
                         Radiance r;
                         thread_local std::vector<float> refineAov, refineDepth, refineBackup;
@@ -1858,6 +1931,7 @@ private:
                         }
                         const SampleStatus status = integrateCpu(config_, refine[i].pixel, refine[i].index, backend, r);
                         film.settle(refine[i].pixel, refine[i].rgba);
+                        if (handoff_) handoff_->rendered(HandoffTiles::Provisional, refine[i].pixel);
                         if (status == SampleStatus::Skip) continue;
                         if (status != SampleStatus::Done) {
                             counters.failed(status, refine[i].pixel);
@@ -1897,7 +1971,7 @@ private:
             for (U64 v = counters.firstClaimMicros.load(); claimed < v && !counters.firstClaimMicros.compare_exchange_weak(v, claimed);) {}
             for (U64 v = counters.lastClaimMicros.load(); claimed > v && !counters.lastClaimMicros.compare_exchange_weak(v, claimed);) {}
             active_[w].store(chunk.tile, std::memory_order_relaxed);
-            const U64 samples = renderChunk(scene_, config_, chunk, film, counters, tables_);
+            const U64 samples = renderChunk(scene_, config_, chunk, film, counters, tables_, stopMidChunk_ ? &cancelled_ : nullptr);
             active_[w].store(~0u, std::memory_order_relaxed);
             const U64 took = U64(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - begun).count());
             counters.busyMicros.fetch_add(took, std::memory_order_relaxed);
@@ -1920,9 +1994,11 @@ private:
     HostFilm* film_ = nullptr;
     RetryQueue* retries_ = nullptr;
     RefineQueue* refines_ = nullptr;
+    HandoffTiles* handoff_ = nullptr;
     PassTables* tables_ = nullptr;
     std::chrono::steady_clock::time_point started_ = std::chrono::steady_clock::now();
     std::atomic<bool> closing_{false}, cancelled_{false};
+    bool stopMidChunk_ = false;  // begin's: realtime frames' workers stop between two samples
     std::atomic<unsigned> idle_{0}, parked_{0};
 };
 

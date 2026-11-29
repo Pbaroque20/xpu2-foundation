@@ -63,13 +63,15 @@ def build_session(source, runtime, async_build, out, cpu_test=False):
     files = list(HERE.glob('*.h')) + [HERE / n for n in ('xpu2_session.cc', 'xpu2_scene.cc', 'xpu2_cpu.cc', 'xpu2_meshopt.cc', 'xpu2_bc6h.cc', 'build_session.py', 'native_build.py',
                                                          'xpu2_geom.cc', 'build_geom.py')]
     files += sorted((HERE.parents[1] / 'native-port').glob('modo_*.h'))
+    files += sorted((HERE.parents[1] / 'rhea').glob('*.h'))  # XPU2 RT (Rhea): rhea_realtime.h and what it includes
     held = {str(p): sha(p) for p in files}
     report = {'status': 'incomplete', 'source_hashes': held, 'async_build': str(async_build),
               'cpu_test_only': bool(cpu_test and drift), 'program_drift': drift}
     try:
         # MoonRay's light path expression state machine (librendering_lpe) for the light AOVs (aov_plan.h).
         # MoonRay's display filter input buffers (librendering_displayfilter) for the display filters (aov_display.h).
-        include = [source / 'toolchain/xpu/optix-dev/include',
+        include = [HERE, source / 'rhea',  # XPU2 RT (Rhea)'s headers, which include XPU2's by name
+                   source / 'toolchain/xpu/optix-dev/include',
                    source / 'toolchain/xpu/cuda_cudart-windows-x86_64-12.8.90-archive/include',
                    source / 'upstream/openmoonray/moonray/moonray/lib/rendering/lpe',
                    source / 'upstream/openmoonray/moonray/moonray/lib/rendering/displayfilter',
@@ -81,7 +83,8 @@ def build_session(source, runtime, async_build, out, cpu_test=False):
         # beside the session's units, or taken from the cache when its sources and build script are unchanged.
         import threading
         from build_geom import build_geom
-        key = sha_text('|'.join(sha(HERE / n) for n in ('xpu2_geom.cc', 'xpu2_geom.h', 'build_geom.py')) + '|' + str(source))
+        # And the displaced hard edges' rule it includes (native-port/modo_hard_edges.h).
+        key = sha_text('|'.join(sha(HERE / n) for n in ('xpu2_geom.cc', 'xpu2_geom.h', 'build_geom.py', '../../native-port/modo_hard_edges.h')) + '|' + str(source))
         cached = out.parent / 'geom-cache' / key
         geom_result = {}
 
@@ -130,6 +133,10 @@ def build_session(source, runtime, async_build, out, cpu_test=False):
         proxies = sorted(runtime.glob('*.so.proxy'))
         # And the kit's own class the reference is older than: without its proxy a scene holding one did not load at all.
         proxies.append(source / 'build/native-renderer-avx/bin/ModoProceduralMap.so.proxy')
+        # And the ocean's short waves (native-port/maps/ModoOceanNormal), which XPU2 shades itself (shade_mapnodes.h).
+        proxies.append(source / 'build/native-renderer-avx/bin/ModoOceanNormalMap.so.proxy')
+        # And the kit's tilt-shift camera (tools/port_tilt_shift.py), which no MoonRay of the reference's has.
+        proxies.append(source / 'build/native-renderer-avx/bin/TiltShiftCamera.so.proxy')
         for p in proxies:
             shutil.copyfile(p, rt / p.name)
         # The display filters run as MoonRay's own, from their DSOs (aov_display.h).
@@ -143,6 +150,11 @@ def build_session(source, runtime, async_build, out, cpu_test=False):
         libraries = closure(objdump, runtime, [exe] + proxies + filters + [out / 'geom' / 'xpu2_geom.dll'])
         for p in libraries:
             shutil.copyfile(p, rt / p.name)
+        # The scene library as the kit's MoonRay has it (build/native-renderer-avx): the reference's declares none of the
+        # attributes the kit has added since (every Material's modo_shadow_catcher, tools/port_shadow_catcher.py; a
+        # RenderOutput's cryptomatte_id_channel), so it read a scene setting them with a warning and dropped them, and
+        # XPU2 rendered a shadow catcher as a plain emissive surface. The same exports, a superset of the reference's.
+        shutil.copyfile(source / 'build/native-renderer-avx/bin/libscene_rdl2.dll', rt / 'libscene_rdl2.dll')
         for name in ('MOONRAY_LICENSE.txt', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'RANDOM123_LICENSE.txt', 'ISPC_MATH_LICENSE.txt'):
             if (HERE / name).is_file():
                 shutil.copyfile(HERE / name, rt / name)
