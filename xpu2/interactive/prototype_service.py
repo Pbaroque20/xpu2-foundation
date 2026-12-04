@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private opt-in mode controller. Native previews are unqualified tier D.
 
 A request is an owned immutable asset package, never a user's mutable scene.

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """run_cl.py <probe.py> [--timeout s] [--env KEY=VALUE ...]: run a probe in headless Modo (modo_cl.exe) with the XPU2
 test profile (setup_profile.py) and the TestPreview settings key. Refuses while Modo runs."""
 import argparse

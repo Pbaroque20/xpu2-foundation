@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Parse explicit native numeric state captures; not resumable RayState objects."""
 import math
 import struct

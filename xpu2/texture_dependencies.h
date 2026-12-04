@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Immutable projection of indexed shader graphs onto exact texture identities.
 #pragma once
 #include "indexed_scene.h"

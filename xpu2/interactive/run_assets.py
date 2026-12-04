@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private real-RDL asset rewrite and one-worker reference image validation."""
 import argparse
 import json

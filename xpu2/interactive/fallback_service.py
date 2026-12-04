@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private background fallback controller with a bounded latest-scene mailbox.
 
 Host calls only request(), poll(), cancel() and close(): no hashing, process

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Diagnostic exclusive wall time per host thread. Never sum threads into frame time.
 #pragma once
 #include <array>

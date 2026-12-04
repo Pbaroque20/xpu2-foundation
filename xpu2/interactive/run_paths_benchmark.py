@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """MoonRay's lights and path tracer on both renderers (PATH_TRACER.md, phase 1).
 
 run_paths_benchmark.py --build <build_async output>/build.json --output <new folder> [--cases ...]

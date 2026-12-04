@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhizome's checks (RHIZOME.md, 6): identities, messages, members, the plan, ledger and holder, the memory pool, the audit,
 // and swarms of nodes over TCP on this machine with a stand-in renderer (a sample's value is a hash of its identity,
 // as an XPU2 sample is a function of its identity): every pixel gets exactly its samples whatever is lost, stolen or

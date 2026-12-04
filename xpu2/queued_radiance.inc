@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Observation only: every queued radiance contribution at the selected pixels.
 {
     static const bool trace = []() { const char* p=std::getenv("XPU2_TRACE_CONTRIBUTIONS"); return p && std::strcmp(p,"1")==0; }();

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Real native scenes and disk publication; no native XPU2 shading.
 #include "canonical_session.h"
 #include <json/json.h>

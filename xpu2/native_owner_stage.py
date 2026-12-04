@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Rolling owner-scoped material continuations; no foreign queues or escaped arenas."""
 from .native_gpu_paths import once
 PATCH_HANDLER=True

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private shader-boundary experiment; all candidate sources are isolated snapshots."""
 import json,shutil,time,traceback,subprocess,statistics,re
 from pathlib import Path

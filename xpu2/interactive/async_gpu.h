@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The asynchronous renderer's GPU lane, host side (spec §10, §13).
 //
 // One CUDA stream carries everything in order: chunk uploads into the mailbox
@@ -18,10 +20,12 @@
 #pragma once
 #include "async_adaptive.h"
 #include "async_gpu_abi.h"
+#include "rhea_store_core.h"
 #include "aov_deep.h"
 #include <chrono>
 #include "gpu_lane.h"
 #include "multi_device.h"
+#include <psapi.h>
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
@@ -324,6 +328,16 @@ public:
             }
             if (!plan->pixelSamples.empty())
                 config.pixelSamples = reinterpret_cast<const U32*>(keep(plan->pixelSamples.data(), plan->pixelSamples.size() * sizeof(U32)));
+            if (!plan->gather.empty())
+                config.gather = reinterpret_cast<const U32*>(keep(plan->gather.data(), plan->gather.size() * sizeof(U32)));
+            if (!plan->fullSamples.empty())
+                config.fullSamples = reinterpret_cast<const U32*>(keep(plan->fullSamples.data(), plan->fullSamples.size() * sizeof(U32)));
+            config.residentTextures = plan->residentTextures ? 1u : 0u;
+            if (!plan->sampleBase.empty())
+                config.sampleBase = reinterpret_cast<const U32*>(keep(plan->sampleBase.data(), plan->sampleBase.size() * sizeof(U32)));
+            // Rhea's phase 1 radiance over the frame (mixed::Config::frameCache).
+            if (config.frameCache)
+                config.frameCache = reinterpret_cast<const float*>(keep(plan->frameCache->data(), plan->frameCache->size() * sizeof(float)));
             if (plan->cameraMap && config.camera.map) {
                 const auto& data = *plan->cameraMap;
                 surface::CameraMap view = data.view;
@@ -1054,6 +1068,15 @@ public:
                 attributes.dpdt = reinterpret_cast<const surface::V3*>(dpdt->pointer);
                 entry.keep.push_back(dpds);
                 entry.keep.push_back(dpdt);
+            }
+            // Its triangles' polygon corners, where the wireframe or a polygon map (WireframeMap) reads them, and the
+            // first time step's vertices they index: the GPU drew every quad's diagonal without them, where the CPU's
+            // tiles (async_cpu.h) had them (the processing soak, 2026-12-02).
+            if (!m.polyVertices.empty()) {
+                auto poly = upload(m.polyVertices.data(), m.polyVertices.size() * sizeof(U32));
+                attributes.polyVertices = reinterpret_cast<const U32*>(poly->pointer);
+                attributes.positions = reinterpret_cast<const surface::V3*>(vertices->pointer);
+                entry.keep.push_back(poly);
             }
             meshAttributes.push_back(attributes);
             entry.attributes = attributes;
@@ -1857,6 +1880,194 @@ public:
             errorsPooled_ = false;
         }
     }
+    // Rhea's phase one (rhea/object_warp.h, realtime alone): the first hits of count rays on this card at once, each as the
+    // path tracer's own (GpuBackend::trace, launch mode 5), the card's traversal flat in the scene's size where the CPU's
+    // grows with it. Only with nothing of a frame's out (inFlight() 0: a drag's steps, XPU2 held to the release) and a frame
+    // begun on this scene before (its buffers made); false otherwise, the caller's CPU tracing them.
+    // looks: each hit's lookup in Rhea's store on the card (rheaStoreSync, rheaStoreView; rhea/DESIGN.md 37), or none.
+    bool firstHits(const surface::Ray* rays, size_t count, resume::Hit* out, rheastore::Look* looks = nullptr) {
+        if (!count) return true;
+        return firstHitsBegin(rays, count, looks != nullptr) && firstHitsEnd(out, looks);
+    }
+    // Rhea's store on the card (rhea_store_core.h; rhea/DESIGN.md 37): its table's slots sent whole (whole, or another size
+    // than the copy's), else only the ranges of slots given (those written since the last sending). The bytes sent.
+    // extras: each slot's view-dependent sums (rheastore::Extra), or none. (Pageable host memory: each copy is staged
+    // before it returns, so the store may change after.)
+    // grads: each slot's slope sums (rheastore::Grad: the sparse cache, rhea/DESIGN.md 43), or none.
+    size_t rheaStoreSync(const rheastore::Entry* slots, const rheastore::Extra* extras, size_t count, bool whole,
+                         const std::vector<std::pair<size_t, size_t>>& ranges, const rheastore::Grad* grads = nullptr) {
+        if (!count) {
+            rheaStoreSlots_ = 0, rheaViewReady_ = false;
+            return 0;
+        }
+        size_t sent = 0;
+        const bool all = whole || !rheaStoreDevice_ || rheaStoreSlots_ != count || (extras != nullptr) != rheaStoreExtras_ ||
+                         (grads != nullptr) != rheaStoreGrads_;
+        auto send = [&](B& buffer, const void* host, size_t size) {
+            const size_t bytes = count * size;
+            if (all) {
+                if (!buffer || buffer->bytes < bytes) buffer = device(bytes);
+                copyIn(buffer, host, bytes);
+                sent += bytes;
+                return;
+            }
+            for (const auto& [from, to] : ranges) {
+                const size_t b = (to - from) * size;
+                gpu::Driver::check(driver.cuMemcpyHtoDAsync_v2_p(buffer->pointer + from * size, static_cast<const char*>(host) + from * size, b, stream_));
+                sent += b;
+            }
+        };
+        send(rheaStoreDevice_, slots, sizeof(rheastore::Entry));
+        if (extras) send(rheaExtrasDevice_, extras, sizeof(rheastore::Extra));
+        if (grads) send(rheaGradsDevice_, grads, sizeof(rheastore::Grad));
+        rheaStoreSlots_ = count, rheaStoreExtras_ = extras != nullptr, rheaStoreGrads_ = grads != nullptr;
+        return sent;
+    }
+    // A view's lookup settings (the slots and mask filled in here); false where no store is on the card.
+    bool rheaStoreView(const rheastore::View& v) {
+        rheaViewReady_ = false;
+        if (!rheaStoreDevice_ || !rheaStoreSlots_ || (rheaStoreSlots_ & (rheaStoreSlots_ - 1))) return false;
+        rheaViewHost_ = v;
+        rheaViewHost_.slots = reinterpret_cast<const rheastore::Entry*>(rheaStoreDevice_->pointer);
+        rheaViewHost_.mask = rheaStoreSlots_ - 1;
+        rheaViewHost_.extras = rheaStoreExtras_ ? reinterpret_cast<const rheastore::Extra*>(rheaExtrasDevice_->pointer) : nullptr;
+        rheaViewHost_.grads = rheaStoreGrads_ ? reinterpret_cast<const rheastore::Grad*>(rheaGradsDevice_->pointer) : nullptr;
+        if (!rheaViewDevice_) rheaViewDevice_ = device(sizeof(rheastore::View));
+        copyIn(rheaViewDevice_, &rheaViewHost_, sizeof(rheastore::View));
+        rheaViewReady_ = true;
+        return true;
+    }
+    // firstHits in two: the launch queued (false: not taken, as firstHits), then its hits waited for and copied out (false:
+    // none queued). Between them the caller works on (Rhea's coarse picture while the card traces the fine grid).
+    bool firstHitsBegin(const surface::Ray* rays, size_t count, bool looks = false) {
+        if (!count || firstPending_) return false;
+        if (!inFlight_.empty() || !paramsFree() || !program_ || !plan_ || !scene_.config || !scene_.materials || !scene_.aovTables || !scene_.geometry ||
+            !ring_ || !state_ || !parked_ || !lowFlags_ || !refines_ || !scene_.provSums || !scene_.provCounts || !scene_.sums ||
+            !scene_.counts || !scene_.odd || count > 0xffffffffull)
+            return false;
+        for (U32 s = 0; s < PassSlots; ++s)
+            if (!scene_.passMask[s] || !scene_.passBase[s]) return false;
+        const size_t rayBytes = count * sizeof(surface::Ray), hitBytes = count * sizeof(resume::Hit);
+        ensure(firstRaysHost_, rayBytes);
+        ensure(firstHitsHost_, hitBytes);
+        if (!firstRaysDevice_ || firstRaysDevice_->bytes < rayBytes) firstRaysDevice_ = device(rayBytes);
+        if (!firstHitsDevice_ || firstHitsDevice_->bytes < hitBytes) firstHitsDevice_ = device(hitBytes);
+        if (!firstHitsDone_) firstHitsDone_ = std::make_shared<gpu::Event>(driver);
+        std::memcpy(firstRaysHost_->host(), rays, rayBytes);
+        copyIn(firstRaysDevice_, firstRaysHost_->host(), rayBytes);
+        LaunchParams p = baseParams();
+        p.mode = 5;
+        p.firstHitRays = reinterpret_cast<const surface::Ray*>(firstRaysDevice_->pointer);
+        p.firstHits = reinterpret_cast<resume::Hit*>(firstHitsDevice_->pointer);
+        p.firstHitCount = U32(count);
+        firstLooking_ = looks && rheaViewReady_;
+        const size_t lookBytes = count * sizeof(rheastore::Look);
+        if (firstLooking_) {
+            ensure(firstLooksHost_, lookBytes);
+            if (!firstLooksDevice_ || firstLooksDevice_->bytes < lookBytes) firstLooksDevice_ = device(lookBytes);
+            p.rheaStore = reinterpret_cast<const void*>(rheaViewDevice_->pointer);
+            p.firstLooks = reinterpret_cast<void*>(firstLooksDevice_->pointer);
+        }
+        auto& slot = takeParams(p);
+        ox(optixLaunch(program_->pipeline, stream_, slot.device->pointer, sizeof(LaunchParams), &program_->sbt, unsigned(count), 1, 1));
+        copyOut(firstHitsHost_, firstHitsDevice_, hitBytes);
+        if (firstLooking_) copyOut(firstLooksHost_, firstLooksDevice_, lookBytes);
+        gpu::Driver::check(driver.cuEventRecord_p(firstHitsDone_->value, stream_));
+        slot.done = firstHitsDone_;
+        firstPending_ = count;
+        return true;
+    }
+    // looks: the hits' lookups, where they were asked for (firstHitsBegin's looks) and the card had the store; false where
+    // asked for and not had (the caller then looks up on the CPU: it calls with none).
+    // Rhea's light smoothed on the card (launch mode 6, rhea/DESIGN.md 39): passes a-trous passes over gw x gh nodes, the
+    // k-th at step 2^k; light (three floats a node) in and out. Only with nothing of a frame's out, as firstHits; false
+    // otherwise (the caller smooths on the CPU).
+    bool rheaSmooth(const rheastore::SmoothNode* nodes, float* light, const rheastore::SmoothParams& settings, int passes) {
+        const size_t count = size_t(settings.gw) * size_t(settings.gh);
+        if (!count || passes <= 0 || firstPending_ || !inFlight_.empty() || !paramsFree() || !program_ || !plan_ || !scene_.config) return false;
+        const size_t nodeBytes = count * sizeof(rheastore::SmoothNode), lightBytes = count * 3 * sizeof(float);
+        if (!smoothNodes_ || smoothNodes_->bytes < nodeBytes) smoothNodes_ = device(nodeBytes);
+        for (B* b : {&smoothA_, &smoothB_})
+            if (!*b || (*b)->bytes < lightBytes) *b = device(lightBytes);
+        ensure(smoothHost_, lightBytes);
+        if (smoothSettings_.size() < size_t(passes)) smoothSettings_.resize(size_t(passes));
+        copyIn(smoothNodes_, nodes, nodeBytes);
+        std::memcpy(smoothHost_->host(), light, lightBytes);
+        copyIn(smoothA_, smoothHost_->host(), lightBytes);
+        for (int k = 0; k < passes; ++k) {
+            rheastore::SmoothParams sp = settings;
+            sp.step = 1 << k;
+            if (!smoothSettings_[size_t(k)]) smoothSettings_[size_t(k)] = device(sizeof(rheastore::SmoothParams));
+            smoothSettingsHost_[k % 8] = sp;
+            copyIn(smoothSettings_[size_t(k)], &smoothSettingsHost_[k % 8], sizeof sp);
+            LaunchParams p = baseParams();
+            p.mode = 6;
+            p.smoothNodes = reinterpret_cast<const void*>(smoothNodes_->pointer);
+            const B& from = k % 2 ? smoothB_ : smoothA_;
+            const B& to = k % 2 ? smoothA_ : smoothB_;
+            p.smoothIn = reinterpret_cast<const float*>(from->pointer);
+            p.smoothOut = reinterpret_cast<float*>(to->pointer);
+            p.smoothParams = reinterpret_cast<const void*>(smoothSettings_[size_t(k)]->pointer);
+            auto& slot = takeParams(p);
+            ox(optixLaunch(program_->pipeline, stream_, slot.device->pointer, sizeof(LaunchParams), &program_->sbt, unsigned(settings.gw),
+                           unsigned(settings.gh), 1));
+            // Each pass's slot held until its launch is done (its pinned copy of the parameters is read by the stream).
+            if (smoothEvents_.size() < size_t(passes)) smoothEvents_.resize(size_t(passes));
+            if (!smoothEvents_[size_t(k)]) smoothEvents_[size_t(k)] = std::make_shared<gpu::Event>(driver);
+            if (k + 1 == passes) copyOut(smoothHost_, to, lightBytes);
+            gpu::Driver::check(driver.cuEventRecord_p(smoothEvents_[size_t(k)]->value, stream_));
+            slot.done = smoothEvents_[size_t(k)];
+        }
+        while (!smoothEvents_[size_t(passes - 1)]->ready()) std::this_thread::yield();
+        std::memcpy(light, smoothHost_->host(), lightBytes);
+        return true;
+    }
+    // Rhea Draft's lines on the card (launch mode 7, rhea/DESIGN.md 42): each pixel's coverage into out (width x height
+    // floats). Only with nothing of a frame's out, as firstHits; false otherwise (the caller finds them on the CPU).
+    bool rheaLines(const surface::Camera& camera, const rheastore::LineSettings& settings, float* out) {
+        const size_t count = size_t(settings.width) * size_t(settings.height);
+        if (!count || firstPending_ || !inFlight_.empty() || !paramsFree() || !program_ || !plan_ || !scene_.config) return false;
+        const size_t bytes = count * sizeof(float);
+        if (!lineCamera_) lineCamera_ = device(sizeof(surface::Camera));
+        if (!lineSettings_) lineSettings_ = device(sizeof(rheastore::LineSettings));
+        if (!lineOut_ || lineOut_->bytes < bytes) lineOut_ = device(bytes);
+        ensure(lineHost_, bytes);
+        if (!lineDone_) lineDone_ = std::make_shared<gpu::Event>(driver);
+        lineCameraHost_ = camera;
+        lineCameraHost_.bokehImage = nullptr, lineCameraHost_.map = nullptr, lineCameraHost_.dof = 0;
+        lineSettingsHost_ = settings;
+        copyIn(lineCamera_, &lineCameraHost_, sizeof(surface::Camera));
+        copyIn(lineSettings_, &lineSettingsHost_, sizeof(rheastore::LineSettings));
+        LaunchParams p = baseParams();
+        p.mode = 7;
+        p.lineCamera = reinterpret_cast<const void*>(lineCamera_->pointer);
+        p.lineSettings = reinterpret_cast<const void*>(lineSettings_->pointer);
+        p.lineOut = reinterpret_cast<float*>(lineOut_->pointer);
+        auto& slot = takeParams(p);
+        ox(optixLaunch(program_->pipeline, stream_, slot.device->pointer, sizeof(LaunchParams), &program_->sbt, unsigned(settings.width),
+                       unsigned(settings.height), 1));
+        copyOut(lineHost_, lineOut_, bytes);
+        gpu::Driver::check(driver.cuEventRecord_p(lineDone_->value, stream_));
+        slot.done = lineDone_;
+        while (!lineDone_->ready()) std::this_thread::yield();
+        std::memcpy(out, lineHost_->host(), bytes);
+        return true;
+    }
+    bool firstHitsEnd(resume::Hit* out, rheastore::Look* looks = nullptr) {
+        if (!firstPending_) return false;
+        while (!firstHitsDone_->ready()) std::this_thread::yield();
+        std::memcpy(out, firstHitsHost_->host(), firstPending_ * sizeof(resume::Hit));
+        if (looks) {
+            if (!firstLooking_) {
+                firstPending_ = 0;
+                return false;
+            }
+            std::memcpy(looks, firstLooksHost_->host(), firstPending_ * sizeof(rheastore::Look));
+        }
+        firstPending_ = 0;
+        return true;
+    }
+
     bool errorsReady() {
         if (!scene_.errorsDone->ready()) return false;
         if (followers_.empty() || errorsPooled_) return true;
@@ -2223,6 +2434,11 @@ private:
     // Whether the machine has room for another compile task: free RAM above a reserve, an eighth of the machine's and
     // at least 4 GB (XPU2_COMPILE_RESERVE_GB: another). A task of the largest modules takes GBs of its own; several at
     // once took a 64 GB machine past 25 GB.
+    // Whether to compile one module at a time (XPU2_COMPILE_LOW_MEMORY=1; the kit sets it from Preferences).
+    static bool compileLowMemory() {
+        const char* low = std::getenv("XPU2_COMPILE_LOW_MEMORY");
+        return low && low[0] == '1';
+    }
     static bool compileMemoryRoom() {
         MEMORYSTATUSEX status{};
         status.dwLength = sizeof status;
@@ -2263,25 +2479,10 @@ private:
             }
         }
         const OptixPipelineCompileOptions po = pipelineOptions();
-        std::mutex mutex;
-        std::condition_variable wake;
-        std::deque<OptixTask> tasks;
         // The tasks write their feedback here until the modules complete or fail.
         static thread_local char logs[ModuleCount][8192];
         size_t lengths[ModuleCount];
         for (int i = 0; i < ModuleCount; ++i) lengths[i] = sizeof(logs[i]);
-        for (int i = 0; i < ModuleCount; ++i) {
-            if (sources[i]->empty()) continue;
-            OptixTask first = nullptr;
-            if (optixModuleCreateFromPTXWithTasks(optix_, &moduleOptions[i], &po, sources[i]->data(), sources[i]->size(), logs[i], &lengths[i],
-                                                  &modules[i], &first) != OPTIX_SUCCESS)
-                throw std::runtime_error("OptiX module: " + std::string(logs[i], std::min(lengths[i], sizeof(logs[i]))));
-            if (first) tasks.push_back(first);
-        }
-        unsigned finished = 0;
-        unsigned active = 0;
-        bool done = tasks.empty(), heldNoted = false;
-        OptixResult error = OPTIX_SUCCESS;
         // When each module completed (seconds from the start; negative: not yet).
         const auto began = std::chrono::steady_clock::now();
         double completedAt[ModuleCount];
@@ -2297,63 +2498,123 @@ private:
                 }
             }
         };
-        auto work = [&] {
-            for (;;) {
-                OptixTask task;
-                {
-                    std::unique_lock<std::mutex> lock(mutex);
-                    // A task more only while the machine has room for it (compileMemoryRoom): one task at least runs,
-                    // so the compile always moves; the others wait for memory as for work (each task can take GBs).
-                    for (;;) {
-                        wake.wait_for(lock, std::chrono::milliseconds(500), [&] { return done || !tasks.empty(); });
-                        if (done) return;
-                        if (tasks.empty()) continue;
-                        if (active == 0 || compileMemoryRoom()) break;
-                        if (!heldNoted) {
-                            heldNoted = true;
-                            std::printf("MoonRay XPU2 shaders: memory is short: compile tasks run fewer at a time\n");
-                            std::fflush(stdout);
-                        }
-                    }
-                    task = tasks.front();
-                    tasks.pop_front();
-                    ++active;
-                }
-                OptixTask additional[16]{};
-                unsigned count = 0;
-                const OptixResult status = optixTaskExecute(task, additional, 16, &count);
-                std::lock_guard<std::mutex> lock(mutex);
-                --active;
-                if (status != OPTIX_SUCCESS && error == OPTIX_SUCCESS) error = status;
-                if (error == OPTIX_SUCCESS)
-                    for (unsigned i = 0; i < count; ++i) tasks.push_back(additional[i]);
-                else
-                    tasks.clear();
-                ++finished;
-                noteCompleted();
-                if (options_.compileProgress) options_.compileProgress(finished, unsigned(tasks.size()) + active);
-                if (tasks.empty() && active == 0) done = true;
-                wake.notify_all();
+        // Low memory (XPU2_COMPILE_LOW_MEMORY=1, from the kit's Preferences): one module at a time, on two threads at
+        // most, so the compile's memory is about the largest module's alone rather than every module's at once. OptiX's
+        // disk cache keeps each module as it completes, so a compile stopped on the way goes on from there. Progress is
+        // then told in thousandths of the whole, each module an equal share (the kit's percent reads it as it reads
+        // tasks).
+        const bool lowMemory = compileLowMemory();
+        int toCompile = 0;
+        for (int i = 0; i < ModuleCount; ++i) toCompile += sources[i]->empty() ? 0 : 1;
+        int modulesDone = 0;
+        OptixResult error = OPTIX_SUCCESS;
+        // The modules in only (every one with a source, where only is -1) compiled together on a pool of threads
+        // through OptiX's compile tasks.
+        auto compileSet = [&](int only) {
+            std::mutex mutex;
+            std::condition_variable wake;
+            std::deque<OptixTask> tasks;
+            for (int i = 0; i < ModuleCount; ++i) {
+                if (sources[i]->empty() || (only >= 0 && i != only)) continue;
+                OptixTask first = nullptr;
+                if (optixModuleCreateFromPTXWithTasks(optix_, &moduleOptions[i], &po, sources[i]->data(), sources[i]->size(), logs[i], &lengths[i],
+                                                      &modules[i], &first) != OPTIX_SUCCESS)
+                    throw std::runtime_error("OptiX module: " + std::string(logs[i], std::min(lengths[i], sizeof(logs[i]))));
+                if (first) tasks.push_back(first);
             }
-        };
-        unsigned threads = std::max(1u, std::min(16u, std::thread::hardware_concurrency()));
-        // XPU2_COMPILE_THREADS: that many tasks at once (1: one at a time, each task's memory its own, to measure).
-        if (const char* n = std::getenv("XPU2_COMPILE_THREADS")) threads = std::max(1, std::min(64, std::atoi(n)));
-        std::vector<std::thread> workers;
-        try {
-            for (unsigned i = 1; i < threads; ++i) workers.emplace_back(work);
-            work();
-        } catch (...) {
-            {
-                std::lock_guard<std::mutex> lock(mutex);
-                done = true;
-                wake.notify_all();
+            unsigned finished = 0;
+            unsigned active = 0;
+            bool done = tasks.empty(), heldNoted = false;
+            auto tell = [&] {
+                if (!options_.compileProgress) return;
+                const unsigned waiting = unsigned(tasks.size()) + active;
+                if (!lowMemory) {
+                    options_.compileProgress(finished, waiting);
+                    return;
+                }
+                const double share = finished + waiting ? double(finished) / double(finished + waiting) : 0.0;
+                const unsigned whole = 1000u * unsigned(std::max(1, toCompile));
+                const unsigned at = std::min(whole, unsigned(1000.0 * (double(modulesDone) + share)));
+                options_.compileProgress(at, whole - at);
+            };
+            auto work = [&] {
+                for (;;) {
+                    OptixTask task;
+                    {
+                        std::unique_lock<std::mutex> lock(mutex);
+                        // A task more only while the machine has room for it (compileMemoryRoom): one task at least
+                        // runs, so the compile always moves; the others wait for memory as for work (each task can
+                        // take GBs).
+                        for (;;) {
+                            wake.wait_for(lock, std::chrono::milliseconds(500), [&] { return done || !tasks.empty(); });
+                            if (done) return;
+                            if (tasks.empty()) continue;
+                            if (active == 0 || compileMemoryRoom()) break;
+                            if (!heldNoted) {
+                                heldNoted = true;
+                                std::printf("MoonRay XPU2 shaders: memory is short: compile tasks run fewer at a time\n");
+                                std::fflush(stdout);
+                            }
+                        }
+                        task = tasks.front();
+                        tasks.pop_front();
+                        ++active;
+                    }
+                    OptixTask additional[16]{};
+                    unsigned count = 0;
+                    const OptixResult status = optixTaskExecute(task, additional, 16, &count);
+                    std::lock_guard<std::mutex> lock(mutex);
+                    --active;
+                    if (status != OPTIX_SUCCESS && error == OPTIX_SUCCESS) error = status;
+                    if (error == OPTIX_SUCCESS)
+                        for (unsigned i = 0; i < count; ++i) tasks.push_back(additional[i]);
+                    else
+                        tasks.clear();
+                    ++finished;
+                    noteCompleted();
+                    tell();
+                    if (tasks.empty() && active == 0) done = true;
+                    wake.notify_all();
+                }
+            };
+            unsigned threads = std::max(1u, std::min(lowMemory ? 2u : 16u, std::thread::hardware_concurrency()));
+            // XPU2_COMPILE_THREADS: that many tasks at once (1: one at a time, each task's memory its own, to measure).
+            if (const char* n = std::getenv("XPU2_COMPILE_THREADS")) threads = std::max(1, std::min(64, std::atoi(n)));
+            std::vector<std::thread> workers;
+            try {
+                for (unsigned i = 1; i < threads; ++i) workers.emplace_back(work);
+                work();
+            } catch (...) {
+                {
+                    std::lock_guard<std::mutex> lock(mutex);
+                    done = true;
+                    wake.notify_all();
+                }
+                for (auto& w : workers) w.join();
+                throw;
             }
             for (auto& w : workers) w.join();
-            throw;
+            noteCompleted();
+        };
+        if (!lowMemory) {
+            compileSet(-1);
+        } else {
+            std::printf("MoonRay XPU2 shaders: low memory: %d modules, one at a time\n", toCompile);
+            std::fflush(stdout);
+            for (int i = 0; i < ModuleCount && error == OPTIX_SUCCESS; ++i) {
+                if (sources[i]->empty()) continue;
+                compileSet(i);
+                ++modulesDone;
+                // The memory so far: the process's peak is about the largest module's.
+                PROCESS_MEMORY_COUNTERS m{};
+                m.cb = sizeof m;
+                const bool known = K32GetProcessMemoryInfo(GetCurrentProcess(), &m, sizeof m);
+                std::printf("MoonRay XPU2 shaders: module %d (%d of %d) compiled (memory %.1f GB, at most %.1f GB)\n", i, modulesDone, toCompile,
+                            known ? double(m.PagefileUsage) / double(1ull << 30) : 0.0,
+                            known ? double(m.PeakPagefileUsage) / double(1ull << 30) : 0.0);
+                std::fflush(stdout);
+            }
         }
-        for (auto& w : workers) w.join();
-        noteCompleted();
         for (int i = 0; i < ModuleCount; ++i)
             if (modules[i] && completedAt[i] >= 0) std::fprintf(stderr, "OptiX module %d: %.1f s\n", i, completedAt[i]);
         // A module the tasks did not complete is compiled again on one thread, for OptiX's log.
@@ -3573,6 +3834,26 @@ private:
     bool exceptionLogged_ = false;  // the diagnostic's first exception logged
     U64L profile_[ProfileStages] = {};
     B lowFlags_, refines_;
+    // Rhea's first hits (firstHits): the rays and hits each way, and the copy's end.
+    B firstRaysHost_, firstRaysDevice_, firstHitsHost_, firstHitsDevice_;
+    std::shared_ptr<gpu::Event> firstHitsDone_;
+    size_t firstPending_ = 0;  // the rays of a firstHitsBegin not yet ended
+    // Rhea's store on the card (rheaStoreSync, rheaStoreView) and its lookups each way (firstHits' looks).
+    B rheaStoreDevice_, rheaExtrasDevice_, rheaGradsDevice_, rheaViewDevice_, firstLooksHost_, firstLooksDevice_;
+    size_t rheaStoreSlots_ = 0;
+    bool rheaStoreExtras_ = false, rheaStoreGrads_ = false;
+    // Rhea's smoothing on the card (rheaSmooth): the nodes, the light each way, each pass's settings.
+    B smoothNodes_, smoothA_, smoothB_, smoothHost_;
+    std::vector<B> smoothSettings_;
+    rheastore::SmoothParams smoothSettingsHost_[8];
+    std::vector<std::shared_ptr<gpu::Event>> smoothEvents_;
+    // Rhea Draft's lines on the card (rheaLines).
+    B lineCamera_, lineSettings_, lineOut_, lineHost_;
+    surface::Camera lineCameraHost_{};
+    rheastore::LineSettings lineSettingsHost_{};
+    std::shared_ptr<gpu::Event> lineDone_;
+    rheastore::View rheaViewHost_{};
+    bool rheaViewReady_ = false, firstLooking_ = false;
     U32 refineCapacity_ = 1u << 22;
     U64 refineHead_ = 0;
     std::vector<Refine> refinesOut_;

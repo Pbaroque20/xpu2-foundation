@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Render-time comparison of the asynchronous renderer with original XPU (spec VER-11).
 
 run_async_benchmark.py --build <build_async output>/build.json --output <new folder> [--scenes ...]

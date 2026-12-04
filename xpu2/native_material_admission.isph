@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Numeric eligibility only. No samples are generated and no scene pointer escapes.
 #include <moonray/rendering/shading/ispc/bsdf/BsdfLambert.isph>
 #include <moonray/rendering/shading/ispc/bsdf/BsdfOrenNayar.isph>

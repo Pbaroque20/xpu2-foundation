@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """debug_modo.py [--launch | --pid N] [--exe path] [--args ...] [--env K=V ...]: a small Windows debugger for Modo's crash,
 in place of gdb (whose JIT breakpoint on nvgpucomp64.dll's __jit_debug_register_code itself ended Modo with 0x80000003).
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Local ready-packet selection. A tile is a hint, never an ownership boundary.
 #pragma once
 #include <cstdint>

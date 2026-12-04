@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Single-owner control plane for XPU2 experiments, independent of Modo and CUDA.
 
 Workers receive immutable revision tokens. All mutations and result publication

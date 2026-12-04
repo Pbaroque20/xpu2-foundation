@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Appended to the original EnvLight.ispc for an isolated native oracle.
 export void xpu2NativeEnv(uniform float params[],uniform float rays[],uniform float output[]) {
     uniform EnvLight light;

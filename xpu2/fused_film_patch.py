@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Opt-in single-dispatch Lambert/contribution capture; retains the old queue."""
 from pathlib import Path
 from xpu2.profile_patch import replace

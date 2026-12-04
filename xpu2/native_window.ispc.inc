@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 extern "C" uniform uint64 CPP_gpuWindowBegin(uniform PbrTLState *uniform tls);
 extern "C" uniform unsigned CPP_gpuWindowSize();
 extern "C" void CPP_gpuWindowEnd(uniform uint64 handle);

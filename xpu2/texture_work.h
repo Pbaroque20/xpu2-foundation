@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Bounded coordinator dispatch at an owned-work boundary. No native stack pointers.
 #pragma once
 #include "texture_dependencies.h"

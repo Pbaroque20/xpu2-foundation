@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Sampled, disjoint CPU operation timing. Diagnostic only; never used for scheduling.
 #pragma once
 #include "native_exclusive.h"

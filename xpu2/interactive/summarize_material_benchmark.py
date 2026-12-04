@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """The material benchmark's reports as a Markdown table (PATH_TRACER.md's results).
 
 summarize_material_benchmark.py <report.json> [<report.json> ...]

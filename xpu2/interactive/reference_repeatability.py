@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private reference-only calibration followed by held-out and fallback checks.
 Never modifies MoonRay, rounds pixels, or adapts a gate after held-out results.
 """

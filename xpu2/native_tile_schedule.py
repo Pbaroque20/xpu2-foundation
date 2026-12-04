@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Opt-in native packet locality, generated without changing shared sources."""
 from . import native_gpu_early as early
 from .native_gpu_paths import once

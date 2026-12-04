@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The GPU program's extras module (INDEXER.md, 5): the camera's ray, the light and visibility AOVs' accumulation and
 // the material AOVs, as direct callables of the path tracer. None of them traces; out of the ray generation program,
 // whose whole call graph OptiX compiles as one task, they compile beside it, in parallel.

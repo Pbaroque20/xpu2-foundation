@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Bounded local shader recovery qualification using the real controller and lanes."""
 import argparse,json,subprocess,sys,traceback
 from pathlib import Path

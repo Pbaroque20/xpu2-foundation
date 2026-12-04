@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Host side of MoonRay's MeshLight (light_core.h): its faces from a mesh as MoonRay tessellates it, and the sampling
 // BVH over them (Estevez and Kulla 2017's SAOH tree) built as MeshLight::buildBVHRecurse builds it, in the same
 // order, so that each face is chosen with MoonRay's probabilities.

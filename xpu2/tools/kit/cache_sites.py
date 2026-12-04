@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """The kit's caches under the Cache folder (cache_folder.root): each Path(os.environ.get('LOCALAPPDATA', ...)) /
 'MoonRayForModo/<what>' in the kit's modules made cache_root() / '<what>', with the import it needs. Run on a kit's
 python/moonray_modo folder: by hand on the main repo's, and by build_xpu2_kit.py on the private kit's."""

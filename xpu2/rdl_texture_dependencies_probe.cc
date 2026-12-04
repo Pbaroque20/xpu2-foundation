@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 #include "rdl_texture_dependencies.h"
 #include "texture_oiio_loader.h"
 #include "texture_async.h"

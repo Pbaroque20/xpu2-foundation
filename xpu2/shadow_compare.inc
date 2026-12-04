@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Mirror the existing CPU surface-shadow query setup without changing GPU output.
 {
     static const bool trace = []() { const char* p=std::getenv("XPU2_TRACE_CONTRIBUTIONS"); return p && std::strcmp(p,"1")==0; }();

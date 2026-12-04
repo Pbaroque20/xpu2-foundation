@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """make_variants.py <fixtures report.json> <output folder> <new case>=<base case>:<extra rdla line> ...: copies of fixture
 cases with a line of RDLA appended to each scene (a scene variables override), and their report."""
 import json

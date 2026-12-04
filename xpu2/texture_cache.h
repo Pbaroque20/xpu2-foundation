@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Bounded, coordinator-owned read-only mip-tile cache. No native texture sampler yet.
 #pragma once
 #include <algorithm>

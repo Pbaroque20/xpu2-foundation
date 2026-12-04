@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Executable XPU2 protocol specification, NOT a rendering implementation.
 
 Single-threaded reference model. It does not prove CUDA visibility, concurrent

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Local-only standalone adapter around the bounded native service. No Modo APIs.
 // Control: bounded JSON lines on stdin. Output: LE uint32 JSON size, JSON, then
 // rgba_bytes little-endian float32 bytes. The pipe has a dedicated draining host.

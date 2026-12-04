@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """The lights-seen-by-the-camera change, put into MoonLightIPR's source as of form L (the XPU2 kit's base), as scene
 mark 'l': the same as L with one number more in each local light, whether the camera sees it."""
 import sys

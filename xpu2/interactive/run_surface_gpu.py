@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private shared surface CPU/CUDA comparison, not GPU rendering performance."""
 import argparse,ctypes as C,json,os,subprocess
 from pathlib import Path

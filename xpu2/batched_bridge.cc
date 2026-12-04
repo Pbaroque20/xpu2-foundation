@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Diagnostic bounded batched handoff. Native stack/arena stays alive until collect.
 // GPU requests own numeric copies only; no native pointer escapes to the worker.
 #include "native_lambert_queue.cc"

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private OptiX CPU/GPU execution and asynchronous ownership validation."""
 import argparse,array,json,subprocess,math
 from pathlib import Path

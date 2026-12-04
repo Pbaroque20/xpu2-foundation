@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private fixed-target sampler ablation and matched-error timing; no qualification claim."""
 import argparse,json,time,traceback,statistics
 from pathlib import Path

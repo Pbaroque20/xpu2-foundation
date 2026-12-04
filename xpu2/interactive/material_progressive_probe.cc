@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 #include "mixed_service.h"
 #include <fstream>
 #include <iostream>

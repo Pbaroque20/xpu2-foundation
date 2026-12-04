@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Diagnostic helping with explicit preservation of shading attribute context."""
 from . import native_material_help as help
 from .native_gpu_paths import once

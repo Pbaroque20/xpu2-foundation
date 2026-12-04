@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 #include "rdl_live_bridge.h"
 #include <iostream>
 using namespace xpu2::rdllive;

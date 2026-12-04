@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Instanced subdivision surfaces and displaced prototypes: make_instance_subd_scenes.py <folder>. The instancer scenes'
 cube references made subdivision surfaces (static, turning and moving under motion blur), and polygon and
 subdivision references displaced by a noise (MoonRay's shared primitives: tessellated and displaced once in their own

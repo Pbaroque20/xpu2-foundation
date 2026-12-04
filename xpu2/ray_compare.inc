@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Diagnostic only. Included inside xpuRayBundleHandler after OptiX hit copy.
 // Logging leaves the rendered path unchanged. A separate, explicitly enabled
 // causal experiment can replace only these pixels' primary hits with Embree.

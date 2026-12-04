@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Isolated correctness probe. CPU validation is intentionally retained: no speed claim.
 #include <windows.h>
 #include <cuda.h>

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // MoonRay's lights for the asynchronous renderer, shared by the CPU and CUDA
 // lanes: each light samples a direction toward itself, evaluates its radiance
 // and solid-angle pdf, and intersects the rays BSDF samples cast.

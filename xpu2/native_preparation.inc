@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Reuse only immutable numeric lobe fields; samples and full replay checks remain.
 namespace xpu2::nativepath {
 inline bool reusePacking=false,groupReplay=false;

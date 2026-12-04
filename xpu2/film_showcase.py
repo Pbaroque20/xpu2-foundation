@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Framed diffuse sphere and ground fixture, using live native light inputs."""
 def scene(text):
     light='''table.insert(lights, DistantLight("/xpu2/key") {

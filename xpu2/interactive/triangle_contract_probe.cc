@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private regression cases independent of the gallery/workshop image samples.
 #include "cpu_jobs.h"
 #include <iostream>

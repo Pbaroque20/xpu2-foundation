@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Reuse invariant lobe packing and group replay checks without weakening identity."""
 from pathlib import Path
 from . import native_window as base

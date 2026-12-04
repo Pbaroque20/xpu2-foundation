@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Shared isolated native build pipeline. Stage-specific code only patches copied sources."""
 import argparse,hashlib,importlib,json,os,shlex,shutil,subprocess,sys
 from pathlib import Path

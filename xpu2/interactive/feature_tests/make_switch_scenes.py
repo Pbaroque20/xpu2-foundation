@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """The kit's MoonRay source switches: make_switch_scenes.py <folder>. Textures of one, two and three channels (grey,
 grey and alpha, colour without alpha) as colour and as alpha (alpha_only into presence), a mirror smooth glass with
 an independent rough transmission, and toon materials on a coarse smooth-shaded sphere lit across its terminator,

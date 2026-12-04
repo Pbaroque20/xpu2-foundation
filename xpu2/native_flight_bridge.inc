@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Included inside Bridge. All driver work stays on its owning queue thread.
 struct FlightSlot {
     CUstream stream=nullptr;

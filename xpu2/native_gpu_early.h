@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Experimental pre-evaluation Lambert dispatch; native arenas remain on their owner.
 #pragma once
 #include <limits>

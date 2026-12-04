@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """make_delta.py <old.rdla> <new.rdla> <out.rdla>: the change from one scene's text to another's as the kit's loaded
 session gets it (the installed kit's scene_delta.difference), written for the harness's --delta."""
 import os

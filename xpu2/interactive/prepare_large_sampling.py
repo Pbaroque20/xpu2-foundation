@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Generate owned, reproducible larger fixtures inside the current native subset."""
 import argparse,array,json,math
 from pathlib import Path

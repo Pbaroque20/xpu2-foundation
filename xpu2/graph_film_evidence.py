@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Cached GPU graph lifetime and replay validation."""
 from xpu2.fused_film_evidence import validate_fused
 from xpu2.streamed_film_evidence import validate_streamed,compare_streamed

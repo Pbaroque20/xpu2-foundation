@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Sampler change: real deadline, missing-page, cancellation and recovery checks."""
 import argparse,json,traceback
 from pathlib import Path

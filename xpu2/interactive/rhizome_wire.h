@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhizome's messages (RHIZOME.md, 1-2): a header (its magic, the type, a sequence number, the sender's hash, the payload's
 // length), the payload, and the sender's signature over both. A receiver takes a message only once it knows the
 // sender's public key (from its Hello, whose key must hash to the sender's hash) and the signature verifies; the

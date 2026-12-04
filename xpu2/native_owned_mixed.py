@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Broaden owner-thread preparation to mixed-depth chunks without moving native state."""
 from . import native_owned_chunks as base
 from .native_gpu_paths import once

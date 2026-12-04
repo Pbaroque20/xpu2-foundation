@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Strict native direction-sampling corpus and separate numerical diagnostics."""
 import gzip
 import itertools

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhizome in moonray_xpu2 (RHIZOME.md): a frame rendered by a swarm of machines, each a whole XPU2 (its processor groups,
 // NUMA nodes and graphics cards), one the master integrator. Every machine has the same command line; what it may do
 // follows its keys and endorsements (rhizome_trust.h).

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private texture admission/reuse checks; no image-quality qualification."""
 import argparse,json,subprocess
 from pathlib import Path

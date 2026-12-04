@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Fixture construction and copied-ray origin analysis; no production bias policy."""
 from collections import defaultdict
 import json

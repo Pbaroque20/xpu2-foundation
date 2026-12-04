@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library, shared CPU/CUDA: MoonRay's maps (moonray and
 // moonshine dso/map) as nodes of a material's map program (shade_maps.h). Each
 // map's parameters are its attributes in the order of its X-list below, so the
@@ -83,10 +85,19 @@ enum MapAttrType : U32 { MapAttrBool, MapAttrInt, MapAttrFloat, MapAttrRgb, MapA
     F(Int, octaves) F(Float, lacunarity) F(Float, persistence) F(Bool, use_coordinates) F(Rgb, coordinates) F(Float, distance) \
     F(Int, tile_u) F(Int, tile_v) F(Int, component) F(Vec4f, uv_affine) F(Vec2f, uv_offset)
 #define X2_MAP_MODO_NORMAL(F) F(Vec3f, input)
+// ModoOceanNormalMap (native-port/maps/ModoOceanNormal): the ocean's short waves, a tangent normal 0 to 1, and the
+// lowest a mirror reflection may point over the world's horizon.
+#define X2_MAP_MODO_OCEAN_NORMAL(F) F(Rgb, input) F(Float, dial) F(Float, horizon)
 // ModoProceduralMap: its settings, a float vector, are its 24 floats after the attributes.
 #define X2_MAP_MODO_PROCEDURAL(F) \
     F(Int, pattern) F(Int, type) F(Rgb, color1) F(Rgb, color2) F(Float, alpha1) F(Float, alpha2) F(Int, output) F(Int, space) \
     F(Vec4f, row0) F(Vec4f, row1) F(Vec4f, row2) F(Rgb, input)
+// ModoProjectionMap (native-port/maps/ModoProjection): Modo's Texture Locator projections at each point.
+#define X2_MAP_MODO_PROJECTION(F) \
+    F(Int, projection) F(Int, axis) F(Bool, object_space) F(Vec4f, row0) F(Vec4f, row1) F(Vec4f, row2) \
+    F(Vec3f, normal0) F(Vec3f, normal1) F(Vec3f, normal2) F(Vec3f, uv_u) F(Vec3f, uv_v) \
+    F(Vec4f, camera0) F(Vec4f, camera1) F(Vec4f, camera2) F(Vec4f, lens) F(Vec3f, shift) \
+    F(Int, plane) F(Int, output) F(Float, hardness)
 
 #define X2_MAP_OP(F) \
     F(Int, operation) F(Rgb, op1) F(Rgb, op2) F(Float, op1_factor) F(Float, op2_factor) F(Bool, clamp) F(Float, tolerance)
@@ -200,6 +211,7 @@ enum MapAttrType : U32 { MapAttrBool, MapAttrInt, MapAttrFloat, MapAttrRgb, MapA
     X(MapModoTexture, "ModoTextureMap", X2_MAP_MODO_TEXTURE) \
     X(MapModoNormal, "ModoNormalMap", X2_MAP_MODO_NORMAL) \
     X(MapModoProcedural, "ModoProceduralMap", X2_MAP_MODO_PROCEDURAL) \
+    X(MapModoProjection, "ModoProjectionMap", X2_MAP_MODO_PROJECTION) \
     X(MapOp, "OpMap", X2_MAP_OP) \
     X(MapGradient, "GradientMap", X2_MAP_GRADIENT) \
     X(MapRamp, "RampMap", X2_MAP_RAMP) \
@@ -238,7 +250,8 @@ enum MapAttrType : U32 { MapAttrBool, MapAttrInt, MapAttrFloat, MapAttrRgb, MapA
     X(MapList, "ListMap", X2_MAP_LIST) \
     X(MapDebug, "DebugMap", X2_MAP_DEBUG) \
     X(MapDistortNormal, "DistortNormalMap", X2_MAP_DISTORT_NORMAL) \
-    X(MapRandomNormal, "RandomNormalMap", X2_MAP_RANDOM_NORMAL)
+    X(MapRandomNormal, "RandomNormalMap", X2_MAP_RANDOM_NORMAL) \
+    X(MapModoOceanNormal, "ModoOceanNormalMap", X2_MAP_MODO_OCEAN_NORMAL)
 
 #define X2_MAP_KIND(kind, cls, list) kind,
 enum MapKind : U32 { X2_MAPS(X2_MAP_KIND) MapSwitchColor, MapSwitchFloat, MapProjectTriplanar, MapProjectCamera, MapRgbToNormal, MapSwitchNormal,
@@ -575,6 +588,116 @@ X2_HD inline Color sampleModoProcedural(const MapParams& P, const State& st) {
     const Color one = P.c(X2_OFF(Q, color1)), two = P.c(X2_OFF(Q, color2));
     return one * t + two * (1.0f - t);
 }
+// ModoProjectionMap (native-port/maps/ModoProjection): Modo's Texture Locator projections worked out at each point, as
+// ModoProjectionMap.cc: (u, v, 0) by Planar 1, Cylindrical 2, Spherical 3, Cubic 4, Front 5 or a Triplanar plane 6, then the layer's own UV
+// transform. XPU2 shades in world space; object space by the hit's worldToObject, a normal by its inverse transpose.
+X2_HD inline V3 modoProjectionAxis(V3 p, int axis) {
+    return axis == 0 ? V3{p.y, p.z, p.x} : axis == 1 ? V3{p.x, p.z, p.y} : p;
+}
+X2_HD inline Color sampleModoProjection(const MapParams& P, const State& st) {
+    using Q = MapModoProjectionParams;
+    const Q& q = *reinterpret_cast<const Q*>(P.p);
+    const int projection = int(q.projection);
+    const bool objectSpace = bool(q.object_space) && st.worldToObject;
+    float u = 0.0f, v = 0.0f, edgeOn = 0.0f;
+    auto row = [](const float* r, V3 p) { return r[0] * p.x + r[1] * p.y + r[2] * p.z + r[3]; };
+    if (projection == 5) {
+        const float x = row(q.camera0, st.P), y = row(q.camera1, st.P), z = row(q.camera2, st.P);
+        if (q.lens[3] > 0.5f) {
+            u = x / q.shift.z + 0.5f;
+            v = y / (q.shift.z * q.lens[2] / q.lens[1]) + 0.5f;
+        } else if (z < -1e-6f) {
+            u = (x / -z * q.lens[0] - q.shift.x) / q.lens[1] + 0.5f;
+            v = (y / -z * q.lens[0] - q.shift.y) / q.lens[2] + 0.5f;
+        }
+    } else {
+        const V3 p = objectSpace ? xformPoint(st.worldToObject, st.P) : st.P;
+        const int axis = int(q.axis);
+        const V3 at0{row(q.row0, p), row(q.row1, p), row(q.row2, p)};
+        const V3 at = modoProjectionAxis(at0, axis);
+        if (projection == 6) {
+            // Triplanar (ModoProjectionMap.cc): one plane's coordinates, X (z, y), Y (x, z), Z (x, y), in the locator's
+            // space whatever its axis, or (output 1) that plane's weight by the shading normal, as a grey.
+            const int plane = int(q.plane);
+            if (int(q.output) == 1) {
+                V3 ns = st.N;
+                if (objectSpace) {
+                    const float* m = st.worldToObject;
+                    const V3 a{m[0], m[1], m[2]}, b{m[4], m[5], m[6]}, c{m[8], m[9], m[10]};
+                    auto crossOf = [](V3 x, V3 y) { return V3{x.y * y.z - x.z * y.y, x.z * y.x - x.x * y.z, x.x * y.y - x.y * y.x}; };
+                    const V3 bc = crossOf(b, c), ca = crossOf(c, a), ab = crossOf(a, b);
+                    ns = V3{bc.x * ns.x + bc.y * ns.y + bc.z * ns.z, ca.x * ns.x + ca.y * ns.y + ca.z * ns.z, ab.x * ns.x + ab.y * ns.y + ab.z * ns.z};
+                }
+                V3 n{q.normal0.x * ns.x + q.normal0.y * ns.y + q.normal0.z * ns.z,
+                     q.normal1.x * ns.x + q.normal1.y * ns.y + q.normal1.z * ns.z,
+                     q.normal2.x * ns.x + q.normal2.y * ns.y + q.normal2.z * ns.z};
+                const float length = sqrtf(n.x * n.x + n.y * n.y + n.z * n.z);
+                if (length > 0.0f) n = V3{n.x / length, n.y / length, n.z / length};
+                const float power = 1.0f + 25.0f * fmaxf(0.0f, q.hardness);
+                const float ax = fabsf(n.x), ay = fabsf(n.y), az = fabsf(n.z);
+                float wx = powf(fmaxf(ax - 0.5f, 0.0f), power), wy = powf(fmaxf(ay - 0.5f, 0.0f), power), wz = powf(fmaxf(az - 0.5f, 0.0f), power);
+                float total = wx + wy + wz;
+                if (!(total > 0.0f)) {
+                    const int dominant = ay > ax ? (az > ay ? 2 : 1) : (az > ax ? 2 : 0);
+                    wx = dominant == 0 ? 1.0f : 0.0f; wy = dominant == 1 ? 1.0f : 0.0f; wz = dominant == 2 ? 1.0f : 0.0f;
+                    total = 1.0f;
+                }
+                const float share = plane == 0 ? wx / total : plane == 1 ? wy / total : plane == 2 ? wz / total : 0.0f;
+                return Color{share, share, share};
+            }
+            if (plane == 0) { u = at0.z + 0.5f; v = at0.y + 0.5f; }
+            else if (plane == 1) { u = at0.x + 0.5f; v = at0.z + 0.5f; }
+            else { u = at0.x + 0.5f; v = at0.y + 0.5f; }
+        } else if (projection == 1) {
+            u = at.x + 0.5f; v = at.y + 0.5f;
+            // Edge on to the projection (its normal at right angles to the axis): the checker's average there, as Modo
+            // and MoonRay's ModoProjectionMap (the third channel).
+            V3 ng = st.Ng;
+            if (objectSpace) {
+                const float* m = st.worldToObject;
+                const V3 a{m[0], m[1], m[2]}, b{m[4], m[5], m[6]}, c{m[8], m[9], m[10]};
+                auto crossOf = [](V3 x, V3 y) { return V3{x.y * y.z - x.z * y.y, x.z * y.x - x.x * y.z, x.x * y.y - x.y * y.x}; };
+                const V3 bc = crossOf(b, c), ca = crossOf(c, a), ab = crossOf(a, b);
+                ng = V3{bc.x * ng.x + bc.y * ng.y + bc.z * ng.z, ca.x * ng.x + ca.y * ng.y + ca.z * ng.z, ab.x * ng.x + ab.y * ng.y + ab.z * ng.z};
+            }
+            const V3 n = modoProjectionAxis(V3{q.normal0.x * ng.x + q.normal0.y * ng.y + q.normal0.z * ng.z,
+                                               q.normal1.x * ng.x + q.normal1.y * ng.y + q.normal1.z * ng.z,
+                                               q.normal2.x * ng.x + q.normal2.y * ng.y + q.normal2.z * ng.z}, axis);
+            if (fabsf(n.z) <= 1e-4f * sqrtf(n.x * n.x + n.y * n.y + n.z * n.z)) edgeOn = 1.0f;
+        } else if (projection == 2) {
+            u = 0.5f + atan2f(at.x, at.z) / (2.0f * 3.14159265358979f); v = at.y + 0.5f;
+        } else if (projection == 3) {
+            const float length = fmaxf(1e-12f, sqrtf(at.x * at.x + at.y * at.y + at.z * at.z));
+            u = 0.5f + atan2f(at.x, at.z) / (2.0f * 3.14159265358979f);
+            v = 0.5f + asinf(fmaxf(-1.0f, fminf(1.0f, at.y / length))) / 3.14159265358979f;
+        } else if (projection == 4) {
+            // The polygon's own facing (Ng is turned toward the viewer), in the locator's space.
+            V3 ng = st.entering ? st.Ng : V3{-st.Ng.x, -st.Ng.y, -st.Ng.z};
+            if (objectSpace) {
+                const float* m = st.worldToObject;
+                const V3 a{m[0], m[1], m[2]}, b{m[4], m[5], m[6]}, c{m[8], m[9], m[10]};
+                auto crossOf = [](V3 x, V3 y) { return V3{x.y * y.z - x.z * y.y, x.z * y.x - x.x * y.z, x.x * y.y - x.y * y.x}; };
+                const V3 bc = crossOf(b, c), ca = crossOf(c, a), ab = crossOf(a, b);
+                const float det = a.x * bc.x + a.y * bc.y + a.z * bc.z, sign = det < 0.0f ? -1.0f : 1.0f;
+                ng = V3{sign * (bc.x * ng.x + bc.y * ng.y + bc.z * ng.z), sign * (ca.x * ng.x + ca.y * ng.y + ca.z * ng.z),
+                        sign * (ab.x * ng.x + ab.y * ng.y + ab.z * ng.z)};
+            }
+            // Over on Y: the bake crosses the points as the axis reorders them, and Y's reorder is a swap, which turns a cross product over.
+            const float over = axis == 1 ? -1.0f : 1.0f;
+            const V3 n = modoProjectionAxis(V3{over * (q.normal0.x * ng.x + q.normal0.y * ng.y + q.normal0.z * ng.z),
+                                               over * (q.normal1.x * ng.x + q.normal1.y * ng.y + q.normal1.z * ng.z),
+                                               over * (q.normal2.x * ng.x + q.normal2.y * ng.y + q.normal2.z * ng.z)}, axis);
+            int dominant = 0;
+            if (fabsf(n.y) > fabsf(n.x)) dominant = 1;
+            if (fabsf(n.z) > fabsf(dominant == 0 ? n.x : n.y)) dominant = 2;
+            const float sign = (dominant == 0 ? n.x : dominant == 1 ? n.y : n.z) >= 0.0f ? 1.0f : -1.0f;
+            if (dominant == 0) { u = -sign * at.z + 0.5f; v = at.y + 0.5f; }
+            else if (dominant == 1) { u = at.x + 0.5f; v = -sign * at.z + 0.5f; }
+            else { u = sign * at.x + 0.5f; v = at.y + 0.5f; }
+        }
+    }
+    return Color{q.uv_u.x * u + q.uv_u.y * v + q.uv_u.z, q.uv_v.x * u + q.uv_v.y * v + q.uv_v.z, edgeOn};
+}
 // ModoTextureMap (native-port/maps/ModoTexture): Modo's texture layers. Repeat=0, Edge=1, Mirror=2, Reset=3.
 X2_HD inline float modoTileCoordinate(float value, int mode) {
     if (mode == 0) return value - floorf(value);
@@ -753,7 +876,8 @@ X2_HD inline Color sampleModoTexture(const MapParams& P, const State& st, const 
         const Color c = P.c(X2_OFF(Q, coordinates));
         float x = (q.use_coordinates != 0 ? c.x : st.s) * q.scale[0], y = (q.use_coordinates != 0 ? c.y : st.t) * q.scale[1], value = 0;
         if (mode == 2) {
-            value = float((int(floorf(x * 2)) + int(floorf(y * 2))) & 1);
+            value = float((int(floorf(x * 2 + 1e-4f)) + int(floorf(y * 2 + 1e-4f))) & 1);  // past an edge a surface lies on, as ModoTextureMap
+            if (q.use_coordinates != 0 && c.z > 0.5f) value = 0.5f;  // edge on to a planar projection: the average, as Modo
         } else {
             float amplitude = 1, total = 0;
             const int octaves = int(q.octaves) < 1 ? 1 : (int(q.octaves) > 12 ? 12 : int(q.octaves));
@@ -2293,6 +2417,40 @@ X2_CALL U32 sampleMapCaseModoNormal(const MapNodeHeader& h, const MapParams& P, 
     }
     return tex::Invalid;
 }
+// ModoOceanNormalMap: the tile's normal (0 to 1) toward the surface's by its dial, then each mirror reflection kept at or
+// above Horizon over the world's horizon, the normal bent as adaptNormal bends one but against the world's up. XPU2
+// shades in world space, so up is +Y (MoonRay's map turns world up into render space). As ModoOceanNormalMap.cc.
+template <class Tex>
+X2_CALL U32 sampleMapCaseModoOceanNormal(const MapNodeHeader& h, const MapParams& P, const State& st, const Tex& tex, Color& out) {
+    (void)h; (void)tex;
+    using Q = MapModoOceanNormalParams;
+    const Q& q = *reinterpret_cast<const Q*>(P.p);
+    if (isZero(length(st.dPds))) {
+        out = st.N;
+        return tex::Ready;
+    }
+    const Color c = P.c(X2_OFF(Q, input));
+    const float dial = fminf(fmaxf(q.dial, 0.0f), 1.0f);
+    const V3 t{(2.0f * c.x - 1.0f) * dial, (2.0f * c.y - 1.0f) * dial, 1.0f + (2.0f * c.z - 2.0f) * dial};
+    if (isZero(length(t))) {
+        out = st.N;
+        return tex::Ready;
+    }
+    V3 n = normalize(localToGlobal(frame(st.N, normalize(st.dPds)), t));
+    const V3 up{0.0f, 1.0f, 0.0f}, wo = st.wo;
+    if (dot(wo, up) > 0.0f) {
+        const V3 r = 2.0f * dot(n, wo) * n - wo;
+        const float rise = dot(r, up);
+        if (rise < q.horizon) {
+            const V3 bent = normalize(r + (q.horizon - rise) * up);
+            const V3 half = wo + bent;
+            const float l = length(half);
+            if (l > 1e-6f) n = half * (1.0f / l);
+        }
+    }
+    out = n;
+    return tex::Ready;
+}
 template <class Tex>
 X2_CALL U32 sampleMap(const MapNodeHeader& h, const MapParams& P, const State& st, const Tex& tex, Color& out) {
     switch (h.kind) {
@@ -2352,6 +2510,7 @@ X2_CALL U32 sampleMap(const MapNodeHeader& h, const MapParams& P, const State& s
     case MapImageNormal: return sampleMapCaseImageNormal(h, P, st, tex, out);
     case MapModoTexture: return sampleMapCaseModoTexture(h, P, st, tex, out);
     case MapModoProcedural: (void)h; (void)tex; out = sampleModoProcedural(P, st); return tex::Ready;
+    case MapModoProjection: (void)h; (void)tex; out = sampleModoProjection(P, st); return tex::Ready;
     case MapOp: return sampleMapCaseOp(h, P, st, tex, out);
     case MapGradient: return sampleMapCaseGradient(h, P, st, tex, out);
     case MapRamp: return sampleMapCaseRamp(h, P, st, tex, out);
@@ -2370,6 +2529,7 @@ X2_CALL U32 sampleMap(const MapNodeHeader& h, const MapParams& P, const State& s
     case MapLOD: return sampleMapCaseLOD(h, P, st, tex, out);
     case MapNormalToRgb: return sampleMapCaseNormalToRgb(h, P, st, tex, out);
     case MapModoNormal: return sampleMapCaseModoNormal(h, P, st, tex, out);
+    case MapModoOceanNormal: return sampleMapCaseModoOceanNormal(h, P, st, tex, out);
     default: return tex::Invalid;
     }
 }
@@ -2466,6 +2626,9 @@ X2_CALL U32 runMapProgram(const float* pool, U32 program, const State& st, const
                 State other = st;
                 other.s = st.s + ds[k];
                 other.t = st.t + dt[k];
+                // The point moves with the coordinates, as in ModoTextureMap: a procedural layer reads the point
+                // (Modo's Noise or Checker as a bump drew flat). Written as MoonRay's is, each shift on its own axis.
+                other.P = k < 2 ? (k == 0 ? st.P + st.dPds * e : st.P - st.dPds * e) : (k == 2 ? st.P + st.dPdt * e : st.P - st.dPdt * e);
                 X2_MAP_REGISTERS(shifted, tex, 1);
                 const U32 status = runMapList(pool, program, list, listLength, other, tex, shifted);
                 if (status != tex::Ready) return status;

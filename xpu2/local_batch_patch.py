@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Isolated bulk endpoint capacity; native queue and installed runtime unchanged."""
 from xpu2.profile_patch import replace
 

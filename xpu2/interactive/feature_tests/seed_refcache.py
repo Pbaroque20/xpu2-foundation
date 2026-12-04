@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """seed_refcache.py: the MoonRay references already rendered (every <case>-moonray.exr and -moonray1.exr beside the
 scene that made it and its harness log) into the reference cache, keyed as feature_compare.py keys them (the mode read
 from the harness's protocol log; a scene newer than its picture, or one without a log, is skipped)."""

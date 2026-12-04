@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Where two renderers' converged images differ (a debugging aid, not a gate).
 
 run_bias_probe.py --build <build_async output>/build.json --fixtures <make_material_scenes report> --case <case>

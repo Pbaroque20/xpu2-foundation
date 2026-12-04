@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Make test-results/xpu2-candidate-042: the disabled-route candidate's build files with a runtime staged on release 0.4.2."""
 import json, shutil, subprocess, sys
 from pathlib import Path

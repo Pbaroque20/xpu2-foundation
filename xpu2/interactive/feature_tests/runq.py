@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Shared helpers for the comparison scripts: a render queue of a few slots across every running script (lock files
 in slots/, a dead holder's slot reclaimed), and a cache of MoonRay references by the scene's content, the frame, the
 mode and the MoonRay build (refcache/)."""

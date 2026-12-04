@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Invoke original ISPC Lambert functions through a flat diagnostic wrapper.
 #include <moonray/rendering/shading/ispc/bsdf/BsdfLambert.isph>
 #include <moonray/rendering/shading/ispc/bsdf/BsdfSlice.isph>

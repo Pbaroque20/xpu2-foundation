@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private native retained-scene admission check; no rendering or installation."""
 import argparse
 import json

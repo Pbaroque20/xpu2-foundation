@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private, bounded speed experiment; restricted fixture evidence, not VER-11 release qualification."""
 import argparse,array,json,math,statistics,time,traceback
 from pathlib import Path

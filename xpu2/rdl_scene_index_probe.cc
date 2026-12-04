@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Round-trip real native RDL scenes through the owned index, then apply dirty edits.
 #include "rdl_replica.h"
 #include <filesystem>

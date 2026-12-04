@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private experimental: MoonRay's Perlin and simplex noise (lib/common/noise/ispc
 // Noise.ispc, Perlin.ispc, Simplex.ispc) for NoiseMap_v2. The tables (a
 // permutation of 0..2047 and, for Perlin, unit gradients) are built on the host

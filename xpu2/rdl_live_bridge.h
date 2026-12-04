@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Diagnostic bridge: apply owned index deltas to a stopped native renderer.
 // Only the isolated builder installs these hooks; the shipping XPU path is unchanged.
 #pragma once

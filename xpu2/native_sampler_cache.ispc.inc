@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Numeric-only cache of the pinned native sampler initializer.
 // No native arena, slice, BSDF or lobe pointer is retained.
 struct Xpu2SamplerCache {

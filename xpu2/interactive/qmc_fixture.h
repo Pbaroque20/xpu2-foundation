@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 #pragma once
 #include "sample_fixture.h"
 namespace xpu2::interactive::qmctest {

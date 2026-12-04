@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 '''Opt-in native shadow work during a pending GPU material sample dependency.'''
 from . import native_material_context as context
 from .native_gpu_paths import once

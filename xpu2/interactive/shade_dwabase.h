@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library, shared CPU/CUDA: MoonRay's DwaBase material
 // and its family (DwaBaseMaterial, DwaMetal, DwaRefractive, DwaSolidDielectric,
 // DwaFabric, DwaVelvet, DwaEmissive). The host resolves each material's

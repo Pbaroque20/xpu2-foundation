@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Strict gates for live contribution-to-film evidence."""
 
 def validate_profile(profile,mode):

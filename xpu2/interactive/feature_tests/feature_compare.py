@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Render feature test scenes with XPU2 and MoonRay through the session harness, and compare.
 
 feature_compare.py <folder of case .rdla with OUTPUT placeholders> <xpu2 exe> <cases...> [--samples N] [--mode xpu2mode] [--moonray-mode vectorized]

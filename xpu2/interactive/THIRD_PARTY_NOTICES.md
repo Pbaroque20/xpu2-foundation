@@ -1,6 +1,6 @@
 # Licensing and third-party notices
 
-Original XPU2 prototype code and documentation: copyright (c) 2026 Raphael Tobar, available under the [MIT License](LICENSE). Developed with AI assistance. MIT applies only to original contributions; it does not replace upstream rights, conditions, copyright notices, disclaimers, or patent terms.
+Original XPU2 code and documentation: copyright (c) 2026 Raphael Tobar, available under the [Apache License 2.0](LICENSE) from MoonRay for Modo 0.6 (the MIT License before). Developed with AI assistance. The license applies only to original contributions; it does not replace upstream rights, conditions, copyright notices, disclaimers, or patent terms.
 
 ## Code containing upstream contributions
 
@@ -10,9 +10,10 @@ Original XPU2 prototype code and documentation: copyright (c) 2026 Raphael Tobar
 - `curve_core.h` and `curve_embree.h` adapt MoonRay XPU's OptiX curve programs and vector functions (`lib/rendering/rt/gpu/optix`), copyright 2023–2024 DreamWorks Animation LLC, and the Embree 4 round-curve intersection MoonRay ported there, copyright 2009–2021 Intel Corporation, both under Apache-2.0; see [MOONRAY_LICENSE.txt](MOONRAY_LICENSE.txt). `vendor_curves.py` copies them, changing only device qualifiers, includes and constants.
 - The sine/cosine polynomial in `surface_core.h` uses ISPC 1.31 coefficients, copyright Intel Corporation, under BSD-3-Clause. See [ISPC_MATH_LICENSE.txt](ISPC_MATH_LICENSE.txt).
 - `texture_core.h` adapts OpenImageIO 3.1.17.0 texture filtering and math. These portions and the reference sources in `vendor/oiio/` remain Apache-2.0, copyright Contributors to the OpenImageIO project. See [license](vendor/oiio/LICENSE.md) and [original source URLs and hashes](vendor/oiio/PROVENANCE.json). The adaptation implements the admitted filtering subset on CPU/CUDA with explicit residency misses.
+- The single precision kernels of `expf`, `logf`, `sinf`, `cosf`, `tanf`, `atanf`, `asinf` and `acosf` in `sample_stream.h` (the elementary functions both lanes share) are Stephen L. Moshier's, from the Cephes Math Library 2.2 (`expf.c`, `logf.c`, `sinf.c`, `tanf.c`, `atanf.c`, `asinf.c`), copyright 1984-1995 Stephen L. Moshier, which its author lets anyone use freely.
 - Philox and its known-answer vectors in `sample_stream.h` / `sample_fixture.h` are adapted from Random123, copyright 2010–2011 D. E. Shaw Research, under BSD-3-Clause. See [RANDOM123_LICENSE.txt](RANDOM123_LICENSE.txt). Original scheduling, identity, Sobol integration and other additions do not remove those conditions.
 
-Keep these notices and license texts with redistributed source or binaries as their terms require. Source files containing upstream-derived code are not represented as exclusively MIT-licensed.
+Keep these notices and license texts with redistributed source or binaries as their terms require. Source files containing upstream-derived code keep their upstream notices beside their SPDX header.
 
 ## External dependencies
 

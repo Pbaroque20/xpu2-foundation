@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """make_heavy_scene.py <folder> [--grid N] [--torus N] [--instances K] [--mirror]: a synthetic heavy scene written by the
 kit's own exporter as the preview hands it over (preview.rdla + preview.rdlb, no textures): a ground of N x N quads
 and a torus of N x N/4 quads instanced K times by an RdlInstancerGeometry (every other instance mirrored with

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Light filter test scenes: make_filter_scenes.py <folder>. A textured cube on a floor lit by a spot light (and a fill)
 with each of MoonRay's light filters the kit writes: intensity (and its light path selection), decay, colour ramp
 (radial, directional), rod (and inverted), barn door (on the light's transform, and its own, physical), cookie v2

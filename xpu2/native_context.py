@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 '''Opt-in retention of the native runtime primary CUDA context for material flights.'''
 from . import native_shadow_work as shadow
 from .native_gpu_paths import once

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Batch live contribution work inside the native resident sample window."""
 from pathlib import Path
 from xpu2.profile_patch import replace

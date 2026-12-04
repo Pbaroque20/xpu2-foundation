@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 # Optional pinned-memory CUDA transfers; correctness validation remains mandatory.
 from xpu2.profile_patch import replace
 

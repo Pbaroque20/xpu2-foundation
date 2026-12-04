@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Glitter.ispc's average colour tables (moonshine lib/material/glitter ispc/HueVariationTables.isph): the average
 // saturation and value of flakes over 16 base hues (rows) and 100 hue variations (columns). Derived from MoonRay
 // Apache-2.0, Copyright 2023-2024 DreamWorks Animation LLC. See MOONRAY_LICENSE.txt. Generated; do not edit.

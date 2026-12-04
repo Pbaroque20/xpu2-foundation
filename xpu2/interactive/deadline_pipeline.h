@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private bounded resumable planar session. Feeder API; never call from Modo.
 #pragma once
 #include "mixed_pipeline.h"

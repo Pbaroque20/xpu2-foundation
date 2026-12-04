@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private shared triangle coordinates. Traversal bounds remain on Embree/OptiX.
 #pragma once
 #include "surface_core.h"

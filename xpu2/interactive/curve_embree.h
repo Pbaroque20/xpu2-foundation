@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // MoonRay XPU's curve intersection code, for both lanes: from MoonRay's
 // lib/rendering/rt/gpu/optix (OptixGPUMath.h's vector and curve functions and
 // OptixGPUXform; EmbreeSupport.h, EmbreeRoundlineIntersector.h,

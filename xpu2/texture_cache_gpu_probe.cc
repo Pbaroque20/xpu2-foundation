@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 #include "texture_cuda_backend.h"
 #include <chrono>
 #include <filesystem>

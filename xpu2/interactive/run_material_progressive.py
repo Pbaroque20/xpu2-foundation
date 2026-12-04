@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private image textures, emission and complete-sample progressive validation."""
 import argparse,array,json,subprocess
 from pathlib import Path

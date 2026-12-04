@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Included in Bridge. Upload invariant lobe inputs once for repeated samples.
 bool compact=std::getenv("XPU2_SHARED_INPUTS") && !std::strcmp(std::getenv("XPU2_SHARED_INPUTS"),"1");
 CUfunction compactKernel=nullptr;

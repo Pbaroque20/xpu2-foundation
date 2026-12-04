@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private real-RDL index/publication integration; exact one-worker fallback images.
 This exercises no XPU2 shading and makes no performance claim.
 """

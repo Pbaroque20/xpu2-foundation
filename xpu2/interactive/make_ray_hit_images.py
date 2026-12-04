@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Convert verified saved render output using the same display transform."""
 import array,json,math,struct,zlib
 from pathlib import Path

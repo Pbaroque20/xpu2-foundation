@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Bounded-checkpoint scheduling model; no native renderer or GPU execution.
 
 Both policies use the same capability-filtered queues and exclusive leases.

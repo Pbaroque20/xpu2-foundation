@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library, shared CPU/CUDA: the vector and colour arithmetic,
 // frames and sampling functions MoonRay's BSDF lobes use. Derived from MoonRay
 // Apache-2.0 scene_rdl2 math (Constants, Col3, Vec3, ReferenceFrame, Math) and

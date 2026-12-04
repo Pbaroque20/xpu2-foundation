@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Checks of the texture levels read on demand (host_texture.h's Pyramid::loadTile): a read decodes the file's own tile
 // that holds the tile asked for, once, and keeps every tile of ours in it, with the same texels a whole level's decode
 // gives. Sponza (2026-11-18) stalled XPU2 for want of this: read 32 x 32 at a time through an OpenImageIO cache too small

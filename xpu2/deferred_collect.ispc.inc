@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 
             // Re-converge all sampled lanes before collecting. Invalid lanes also
             // own tickets and must be retired; no native arena data is retained.

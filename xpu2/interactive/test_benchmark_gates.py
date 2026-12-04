@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 import unittest
 from reference_repeatability import envelope,against
 from run_speed_comparison import metric,quality

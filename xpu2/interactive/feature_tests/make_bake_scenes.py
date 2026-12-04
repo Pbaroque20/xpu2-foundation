@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Bake camera test scenes: make_bake_scenes.py <folder>. A UV sphere (quads, triangles at the poles) on a floor under a
 rect light, baked through MoonRay's BakeCamera in each mode, as a triangle mesh, in another UDIM tile and from a
 primitive attribute's coordinates."""

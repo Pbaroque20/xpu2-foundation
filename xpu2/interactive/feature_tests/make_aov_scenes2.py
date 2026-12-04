@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """More AOV test scenes: make_aov_scenes2.py <folder> <pixel samples>.
 aov-more: the sky seen, a subsurface ball, a mirror ball, a glass ball and an emissive card under a labelled key light,
 with the LPE aliases (reflection, transmission, emission, caustic), subsurface and labelled events, material AOVs of

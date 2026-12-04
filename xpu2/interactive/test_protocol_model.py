@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Contract tests only; these never launch Modo, MoonRay, CUDA or a renderer."""
 import json
 import math

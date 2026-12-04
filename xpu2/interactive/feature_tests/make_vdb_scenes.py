@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """VDB volume test scenes: make_vdb_scenes.py <folder> <vdb folder>. VdbGeometry with VdbVolume over a floor under a
 rect light and the environment: a fog sphere (linear interpolation), a lumpy box (nearest and quadratic), a thin
 shell (small voxels), the sphere emitting by its temperature grid (lighting the floor), a moved and turned sphere,

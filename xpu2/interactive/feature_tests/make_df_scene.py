@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Display filter test scene: make_df_scene.py <folder>. The first AOV scene (aov1/aov-all.rdla) with every MoonRay
 display filter (but the image one) reading its outputs, one chained after another, each written as an output."""
 import re

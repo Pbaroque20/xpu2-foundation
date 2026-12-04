@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Native scene-index contracts. Prepared bytes are synthetic, not native BVHs.
 #include "indexed_scene.h"
 #include <atomic>

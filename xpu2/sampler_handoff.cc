@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Actual CPU-thread handoffs of serialized sampler state; no GPU or scene edits.
 #include "sampler_state.h"
 #include <atomic>

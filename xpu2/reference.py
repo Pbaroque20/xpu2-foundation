@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Pinned XPU runtime inventory and conservative log measurements."""
 import hashlib
 import json

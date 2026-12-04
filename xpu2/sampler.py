@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Validate native sampler bit patterns without treating RNG tests as image parity."""
 import gzip
 import itertools

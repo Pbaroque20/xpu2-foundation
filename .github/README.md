@@ -14,7 +14,8 @@ Rhizome and XPU2 are designed by Raphael Tobar and implemented with AI assistanc
 5 November 2026. Not affiliated with or endorsed by DreamWorks Animation; MoonRay and OpenMoonRay are DreamWorks
 Animation's.
 
-Rhizome is released under the [MIT license](/LICENSE), as XPU2 is.
+Rhizome is released under the [Apache License 2.0](/LICENSE), as XPU2 and XPU2 Rhea are (from 4 December 2026, with
+MoonRay for Modo 0.6; it was MIT before). Every source file carries its SPDX header.
 
 ![Rhizome architecture](/xpu2/manual/rhizome_architecture.svg)
 

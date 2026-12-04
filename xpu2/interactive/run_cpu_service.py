@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private real native CPU background execution and latest-epoch checks."""
 import argparse,json,subprocess
 from pathlib import Path

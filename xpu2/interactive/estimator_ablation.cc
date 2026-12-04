@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private causal estimator test: same camera/hit/material events for all variants.
 // Not a native MoonRay MIS port, GPU benchmark, or production material change.
 #include "cpu_jobs.h"

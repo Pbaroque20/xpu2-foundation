@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private bounded diffuse path state, shared CPU/CUDA. No general material tree.
 #pragma once
 #include "gpu_jobs.h"

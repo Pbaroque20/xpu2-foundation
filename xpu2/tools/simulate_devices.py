@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """The multi-device simulation app: XPU2's multi-device extension (interactive/multi_device.h) tested on a machine with
 one graphics card and one processor group, where it otherwise never runs.
 

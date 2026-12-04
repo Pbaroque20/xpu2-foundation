@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """DwaBase glass isolated: make_glass2_scenes.py <folder>. The glass scenes' base with the glass ball alone (the skin
 and chrome balls and the card removed): DwaBase glass and UsdPreviewSurface glass, with the key light and without, and
 DwaBase glass rough (0.2) and thin-walled."""

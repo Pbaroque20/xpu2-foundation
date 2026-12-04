@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Builds xpu2_geom.dll (xpu2_geom.cc): MoonRay's own subdivision surface tessellation for XPU2, compiled with the very
 flags MoonRay's build compiles its OpenSubdivMesh with, and linked against MoonRay's geometry library and what it links.
 

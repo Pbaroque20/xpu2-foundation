@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Included after early dispatch declarations. No native pointer crosses the queue.
 namespace xpu2::nativepath {
 inline std::atomic<uint64_t> stageCalls{0},stageResumes{0},stageTokens{0},stageReady{0},stagePending{0};

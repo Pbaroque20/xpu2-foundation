@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // MoonRay's image distributions for textured lights, shared by the CPU and CUDA lanes: a light's texture as its
 // pixels and, for each mip level, a 2D distribution (a conditional 1D distribution a row and a marginal one over the
 // rows) that samples the texture by luminance, with MoonRay's four texture filters, its texture transform and

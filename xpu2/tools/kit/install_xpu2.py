@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Install the private XPU2 test kit in place of the MoonRay kit in Modo's Kits folder, or put the saved kit back.
 
     python install_xpu2.py install    # backs up the current kit, then copies this folder's MoonRayForModo in

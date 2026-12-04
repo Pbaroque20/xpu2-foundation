@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Instancer test scenes: make_instance_scenes.py <folder>. A textured cube (the reference, not itself in the geometry
 set) instanced by an RdlInstancerGeometry: static transforms (one non-uniformly scaled), per-instance colours through an
 AttributeMap, position/orientation/scale attributes, ref indices over two references with disabled indices, and under

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Many-light scenes: make_many_lights.py <folder> <pixel samples>. 48 small lights (spheres, rects, disks, spots,
 cylinders) over the floor, uniform (light_sampling_mode 0) and adaptive (1) light sampling."""
 import math

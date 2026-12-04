@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Light test scenes for XPU2 against MoonRay: make_light_scenes.py <folder> <texture.tx> <hdri.tx> <pixel samples>.
 Writes <case>.rdla for each case; outputs go to <folder>/<case>-<renderer>.exr (the harness rewrites the suffix)."""
 import sys

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The GPU program's lobe module (INDEXER.md, 5): a Bsdf's lobes evaluated, sampled and their albedo
 // (shade_lobes_eval.h, every lobe family under them), as direct callables of the path tracer. OptiX compiles it beside
 // the other modules, in parallel.

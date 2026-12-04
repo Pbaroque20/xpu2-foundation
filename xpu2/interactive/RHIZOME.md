@@ -200,6 +200,58 @@ In use: Confirmed by a user on 13 November 2026 between two computers: their mai
 | 17 | A cell given to a node that holds its pieces (memory affinity in the plan) | built: the master counts each cell's films by machine; the next frame of the same cells gives each cell back to the machine that rendered most of it (the texture pieces its pixels read fetched there, its caches warm) while that machine is in the plan, of the cell's tier and short of its share by rate, then deals the rest along the Morton curve as before; 4 checks (rates moved; a node gone; a node joining: 91 of 128 cells kept against 70 without); tested: three frames of a test scene with the camera moving, 35 of 49 cells kept with their machine in frames 2 and 3 |
 | 18 | Routed networks and VPNs beyond broadcast; a firewall rule its user adds once; macOS with the platform roadmap | built for Windows: a master remembers every machine it reached (`known.txt` in its folder) and probes each one by its address at the next start; `--scan 10.8.0.0/24,...` probes ranges address by address (at most /16 each, a few hundred a second), `--scan` alone each adapter's subnet; `--no-broadcast`; nodes on one machine each take a discovery port of their own (47101-47104), as a probe sent to one address reaches one socket; `moonray_xpu2 rhizome firewall` adds one inbound rule for this executable on private and domain networks (`--public` too), asking Windows for an administrator, `--check` (read from the firewall's own list), `--print`, `--remove`; a node or master on a network says at its start when the rule is missing; 3 checks; tested on one machine, broadcast off: two nodes found by a sweep, then by the remembered address alone; the rule itself not added in a test (it changes the machine's security settings); macOS waits for the platform roadmap |
 | 19 | A test on two machines, a direct cable among them | todo |
+| 20 | Exact mode: every machine renders a sample to the same bits, whatever its processor, card or system (section 7) | planned (2026-11-29) |
+
+## 7. Exact mode: the same bits on every machine (planned)
+
+The user, 2026-11-29: "if i were to have mac os and windows network with rhizome, they will need to have a bit for bit
+parity between the machines, we will need to have a flag for this."
+
+On one machine XPU2 is held to its documented gates (ASYNC_RESULTS.md, "Quality gates"): its lanes' 8x8 block means
+within 0.0001, MoonRay XPU converged to; not bit for bit, and faster for it. A swarm of unlike machines needs more:
+- **Seams.** A swarm gives neighbouring cells to different machines. Where two machines' arithmetic leans apart, a
+  cell's edge can show; on one machine the lanes share every cell's random numbers and agree within the gates.
+- **The audit.** Section 5 judges a node by outliers and bias because a processor's and a card's sums differ by a few
+  tenths of a percent: a node that is slightly wrong, or slightly dishonest, passes. With every machine's samples bit
+  for bit the same, the audit can ask every checked sample to be equal, and one unequal sample is proof.
+- **Failover and checkpoints** (sections 3b, plan 14) take a film up on another machine: exact, the picture is the
+  same whichever machine finished it.
+
+### What differs between machines today
+
+Found 2026-11-28/29 with the validation kit (`validate.py`, VALIDATING.md) on an i7-4930K (AVX, no FMA) and an RTX 3090:
+
+| Source | Today | In exact mode |
+|---|---|---|
+| `fmaf` on a processor without FMA3 | the C runtime's software fmaf, wrong in 753,117 of 17.5 million cases; the CPU lane 52% of pixels off the card | fixed for every mode: XPU2's own correctly rounded `exactFmaf` (`shade_material.h`) |
+| The compiler fusing `a * b + c` | off in XPU2's builds (`-ffp-contract=off`, `--fmad=false`); Apple's clang fuses by default on ARM | off on every platform, checked by `validate.py flags` |
+| `sinf`, `cosf`, `expf`, `logf`, `powf`, `atan2f`... | each system's maths library (ucrtbase, glibc, Apple's libm), which differ in the last bit | XPU2's own versions, correctly rounded or at least the same code on every machine and lane |
+| The card's approximate instructions (CUDA `.approx`: about 700 in today's GPU programs; Metal's fast maths on a Mac) | used | the precise forms, or XPU2's own functions |
+| Texture compression (Intel's ISPC BC compressor: approximate reciprocals; AVX2 variants on some machines) | each machine compresses its own | the master compresses once; every node renders from the same bytes (they are pool pieces already, plan 16) |
+| Tessellation (`xpu2_geom.dll`: built with MoonRay's `-ffast-math`) | each machine tessellates | built without fast-math, or tessellated once by the master and shared as pool pieces |
+| Libraries with their own instruction-set dispatch (Embree, OpenImageDenoise) | Embree's hits on AVX against AVX2 against ARM | hits already made exact from the triangle (`async_cpu.h`); the denoiser runs once, at the master |
+
+### The flag
+
+- `moonray_xpu2 rhizome master --exact` (and `XPU2_SESSION_EXACT=1` for one machine), off by default: it costs speed
+  (the precise maths on the card above all), and one machine has no need of it.
+- The handshake (plan 7) carries it: an exact swarm refuses a node not started exact, and a build without the exact
+  maths. Its hash says the build's exact-mode version, so two platforms' builds can join one swarm.
+- The audit (section 5), exact: every checked sample equal, bit for bit; the outlier and bias rules stay for swarms
+  not exact.
+
+### The order
+
+1. A cross-machine check in the validation kit: `validate.py compare a.pfm b.pfm --rule exact`, the same scene from
+   two machines, the first differing pixels and a heat map. It measures each step below.
+2. The compiler settings audited on every platform's build (`validate.py flags`, extended to Apple's toolchain).
+3. XPU2's own maths functions in place of the system's and the card's, behind the flag: each one tested against
+   correctly rounded results (as `exactFmaf` was), and the card's speed measured with it.
+4. Texture compression and tessellation made once at the master and shared.
+5. The exact audit, then a swarm of two unlike machines (plan 19), Windows and a Mac once the platform roadmap reaches
+   it, rendering one picture bit for bit as one machine renders it.
+
+What it does not change: a single machine keeps the documented gates and its speed; the flag is for swarms.
 
 The kit's side (a Rhizome render from Modo, its nodes in a panel built from status, a machine as a node while idle) is
 MoonLightIPR's, not this branch's.

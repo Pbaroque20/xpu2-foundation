@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // XPU2's scene indexer, its classification (INDEXER.md, 1): each RDL object's device class. Fallback: XPU2 does not
 // render it (MoonRay XPU takes the scene); Cpu: the CPU lane alone (the GPU programs lack it, so its samples go to the
 // CPU); Both: either device. Beside it, the GPU feature families the object needs (the GPU program is built from the
@@ -100,8 +102,9 @@ inline Class classify(const rdl::SceneObject& o) {
         if (cls == "ShadowSet" || cls == "ShadowReceiverSet") return Class{Support::Cpu, FamilyStructure, "xpu2:" + cls};
         return both(FamilyStructure);
     }
+    // TiltShiftCamera: the kit's tilt-shift camera (tools/port_tilt_shift.py), a perspective camera with a tilting lens.
     static const std::set<std::string> cameras = {"PerspectiveCamera", "OrthographicCamera", "SphericalCamera", "FisheyeCamera",
-                                                  "DomeMaster3DCamera", "BakeCamera"};
+                                                  "DomeMaster3DCamera", "BakeCamera", "TiltShiftCamera"};
     if (cameras.count(cls)) return both(FamilyCamera | (moves(o) ? FamilyMotion : 0));
     if (cls == "RdlMeshGeometry") {
         uint64_t f = attributeOr<rdl::Bool>(o, "is_subd", false) ? FamilySubdivision : FamilyTriangles;

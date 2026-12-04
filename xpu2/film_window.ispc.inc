@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
             const uniform int filmMode=xpu2FilmMode();
             uniform float filmIn[16*8*24],filmRef[16*8*8],filmOut[16*8*8];
             uniform int filmMasks[16],filmAccepted[16];

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private restricted native CPU image vs pinned MoonRay; no speed claim."""
 import argparse,array,json,math,subprocess
 from pathlib import Path

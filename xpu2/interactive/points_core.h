@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // MoonRay's points (geom/prim/Points.cc): spheres met from outside only, as its intersection function has them, and
 // their shading state (Points::postIntersect: the normal from the centre, St from the "st" or "uv" attribute or one,
 // no derivatives), shared by the CPU and CUDA lanes.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // XPU2's scene indexer, its cells by suitability (INDEXER.md, 4): before either lane may steal a chunk, each cell of
 // the work grid starts on the device most likely to render what it sees efficiently.
 //

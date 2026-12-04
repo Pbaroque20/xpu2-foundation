@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Experimental OIIO 3.1 raw mip loader. No GPU filtering or color conversion.
 #pragma once
 #include "texture_cache.h"

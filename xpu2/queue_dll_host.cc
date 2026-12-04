@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Loader owns module lifetime; no queue work is performed from DllMain.
 #include <windows.h>
 #include <cstdlib>

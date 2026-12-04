@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Measure integration phases and test exact lane-parallel packet packing."""
 from pathlib import Path
 import re

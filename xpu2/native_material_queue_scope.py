@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 '''Isolate native queue families and admit only GPU-sized ray work when requested.'''
 from . import native_material_context as context
 from .native_gpu_paths import once

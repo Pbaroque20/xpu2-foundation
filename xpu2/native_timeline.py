@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Add diagnostic host intervals and calibrated CUDA intervals to frozen sources."""
 from .native_gpu_paths import once
 

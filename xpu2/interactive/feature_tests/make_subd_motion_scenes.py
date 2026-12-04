@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Subdivision surfaces under motion blur: make_subd_motion_scenes.py <folder>. make_subd_scenes.py's cube, moving by
 a second vertex list, by velocities, by accelerations (curved, five time steps) and by a turning node transform,
 with the motion vectors among the outputs; and the adaptive case again (its adaptive_error now read)."""

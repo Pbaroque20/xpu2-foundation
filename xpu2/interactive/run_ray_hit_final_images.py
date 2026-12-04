@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Replay the timed images through the final private standalone controller."""
 import json,time,traceback
 from pathlib import Path

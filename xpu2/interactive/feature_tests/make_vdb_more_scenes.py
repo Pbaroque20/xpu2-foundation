@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """More VDB scenes: make_vdb_more_scenes.py <folder> <vdb folder> <velocity vdb>. The VDB scenes' fog sphere with its
 VdbVolume's opacity gain, colour and anisotropy bound to noise maps (the gain baked at the density's resolution and by
 divisions), its incandescence bound (lighting the floor), its velocity grid under motion blur (and decimated), and the

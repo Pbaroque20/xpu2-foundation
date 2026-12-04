@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private integration probe: native RDL index, readiness-gated publication and fallback.
 // The renderer consumes frozen RDLB files; it never borrows this mutable replica.
 #include "../rdl_replica.h"

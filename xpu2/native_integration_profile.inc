@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Frame-scoped instrumentation. Numeric inputs only; no native state migrates.
 #include <atomic>
 #include <chrono>

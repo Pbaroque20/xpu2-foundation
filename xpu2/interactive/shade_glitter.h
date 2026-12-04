@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library, shared CPU/CUDA: DwaBase's glitter as MoonRay XPU's vector path shades it
 // (moonshine lib/material/glitter Glitter.ispc), the Worley flake search it uses (lib/common/noise Worley.ispc
 // NOISE_worleySearchPoints over glitter's static tables) and its reads of ref_P and ref_N (lib/map/primvar

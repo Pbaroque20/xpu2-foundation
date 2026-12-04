@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private bounded child-process transport; no renderer calls on the host thread."""
 import array
 from dataclasses import asdict

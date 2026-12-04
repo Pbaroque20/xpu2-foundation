@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Presence test scenes: make_presence_scenes.py <folder> <pixel samples>. Beauty and alpha outputs."""
 import sys
 from pathlib import Path

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Standalone CUDA/OIIO filtering validation; not connected to MoonRay shading.
 #include "texture_oiio_loader.h"
 #include "texture_residency.h"

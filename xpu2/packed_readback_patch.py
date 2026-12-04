@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 # Optional combined readback with explicit audit/performance selection.
 from xpu2.profile_patch import replace
 

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Display actual saved renderer output; same fixed linear-to-sRGB transform."""
 import array,json,math,struct,zlib
 from pathlib import Path

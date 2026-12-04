@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // A Rhizome node (RHIZOME.md): its identity, its connections to the other members over TCP, and the protocol, as a worker
 // or as the master integrator. One frame at a time.
 //

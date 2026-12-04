@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Opt-in host overhead scopes; no queue, ownership or numeric policy changes."""
 from .native_gpu_paths import once
 

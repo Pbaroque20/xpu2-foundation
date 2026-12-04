@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Native Lambert evaluation oracle. Original MoonRay code, not a copied formula.
 #include <moonray/rendering/shading/bsdf/BsdfLambert.h>
 #include <atomic>

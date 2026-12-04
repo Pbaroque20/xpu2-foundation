@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private experimental: the host half of the DwaBase family (shade_dwabase.h).
 // A DwaBase-family scene object becomes a shade::DwaRecord: each attribute's
 // value (or, where the class has no such attribute, the default MoonRay's ISPC

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Motion blur on instanced points and curves, and screen-space radii on moving curves: make_motion_instances_scenes.py
 <folder>. An instancer moving (its node transform blurred, sliding or turning), references moving of their own
 (vertex_list_1) under a still instancer, and curves with screen-space radii whose points move."""

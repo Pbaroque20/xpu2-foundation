@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The GPU program's light module (INDEXER.md, 5): the lights' shapes, sampled, intersected and evaluated
 // (light_core.h), as direct callables of the path tracer. OptiX compiles it beside the other modules, in parallel.
 #include "async_gpu_device.h"

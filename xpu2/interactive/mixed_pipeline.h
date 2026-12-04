@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private asynchronous complete-sample pipeline, planar fixture domain only.
 #pragma once
 #include "gpu_lane.h"

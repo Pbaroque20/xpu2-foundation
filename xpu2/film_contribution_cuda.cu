@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Native-equivalent nonmirror, valid-light contribution arithmetic.
 // Adapted from MoonRay PathIntegratorUtil.ispc, DreamWorks, Apache-2.0.
 extern "C" __global__ void film_contribution(const float* input,float* output,unsigned samples) {

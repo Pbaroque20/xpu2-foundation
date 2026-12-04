@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Block-mean comparison of EXR pictures: block_cmp.py <oiiotool> <reference.exr> <a.exr> [<b.exr> ...].
 Each picture against the reference: mean of |block mean difference| / reference block mean over 8x8 blocks with some
 light, the worst block, and the overall mean ratio."""

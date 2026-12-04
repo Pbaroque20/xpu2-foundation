@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private sample-grid refinement; earlier quality targets stay frozen."""
 import argparse,json,time,traceback
 from pathlib import Path

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Owned numeric surface-visibility request. No arena handles or native pointers.
 #pragma once
 #include <cmath>

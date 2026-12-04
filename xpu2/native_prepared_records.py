@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 # Prepare immutable lobe records before window/queue publication; preserve GPU ABI.
 from .native_gpu_paths import once
 

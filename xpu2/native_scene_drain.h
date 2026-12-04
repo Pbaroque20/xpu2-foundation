@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Windows diagnostic only: delayed native OptiX queries, drained before mutation.
 #pragma once
 #include "trace_output.h"

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private RDL asset inventory/rewrite. No RDLA parsing and no renderer changes.
 #include "../rdl_scene_index.h"
 #include <json/json.h>

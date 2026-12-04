@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Experimental owner-thread bookkeeping; GPU and film order are unchanged.
 namespace xpu2::nativepath {
 inline bool coordEarly=false,coordClaim=false;

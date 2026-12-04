@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Drive a preview session as the MoonRay for Modo kit does (its persistent protocol v1), without Modo: for testing
 XPU2's session (moonray_xpu2.exe) and comparing it with the kit's own MoonRay.
 
@@ -20,7 +22,6 @@ import time
 from ctypes import wintypes
 from pathlib import Path
 
-MAX_BYTES = 64 * 1024 * 1024
 
 
 def receive(line, pid):

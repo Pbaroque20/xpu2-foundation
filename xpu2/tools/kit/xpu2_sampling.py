@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """How XPU2 samples a preview, worked out from the scene's settings as its plan does (cpu_scene.h, the generations'
 UserData): for the render settings, which show it in MoonRay's own sampling fields while XPU2 renders the preview
 (greyed there), and for the picture's sampling label (panel.py). While XPU2 is the engine (Preferences > MoonRay >

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Check the private kit's preview session with XPU2 chosen, headless, with Modo's Python and Qt (offscreen):
 
     <Modo python> -S check_xpu2_session_qt.py <scene.rdla> <output.json> [refused-scene.rdla]

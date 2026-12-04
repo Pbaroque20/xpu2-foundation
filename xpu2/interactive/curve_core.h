@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 curves, shared CPU/CUDA: MoonRay XPU's curve intersection (its OptiX __intersection__ programs,
 // OptixGPUPrograms.cu) as functions both lanes call, the GPU from its curve intersection program and the CPU from
 // an Embree user geometry, so both find what MoonRay XPU's GPU finds. Derived from MoonRay Apache-2.0

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The multi-device extension: more than one processor group, more than one graphics card.
 //
 // It switches on only where the machine has them. With one processor group and one

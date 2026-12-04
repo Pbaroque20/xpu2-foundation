@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Strict copied-source multi-flight queue; legacy serial path remains selectable."""
 from pathlib import Path
 from . import native_tile_schedule as tile

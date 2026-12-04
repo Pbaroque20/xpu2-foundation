@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Light path expressions through volumes: make_volume_lpe_scenes.py <folder>. The emissive scenes' floor and ball with
 a key light, a labelled fog and a labelled glow, and light AOVs for a camera ray's volume emission, single scattering
 by light and by the glow, and the multiple scattering's chains (max volume depth 3)."""

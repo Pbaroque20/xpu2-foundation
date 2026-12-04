@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Select descriptor ownership before preparing native direct-light GPU payloads."""
 from .native_gpu_paths import once
 

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Host reference for CUDA envelope/bit-pattern validation; no replacement RNG."""
 import struct
 from .sampler import read, UNKNOWN, CMJ_TOTALS

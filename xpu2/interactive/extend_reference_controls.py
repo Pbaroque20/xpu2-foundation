@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Predeclared larger twelve-worker reference-only control set; no adaptive retry."""
 import argparse,json,hashlib,traceback
 from pathlib import Path

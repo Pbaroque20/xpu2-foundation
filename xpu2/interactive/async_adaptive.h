@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // MoonRay's adaptive sampling for the asynchronous renderer, host side.
 //
 // Adapted from MoonRay rndr/adaptive/AdaptiveRegionTree.{h,cc}, OverlappingRegions.h, ActivePixelMask.h and
@@ -175,8 +177,11 @@ public:
           alive_(size_t(tilesX_) * tilesY_, 1), next_(alive_.size(), 0), ratio_(alive_.size(), 0.0f),
           error_(alive_.size(), 0.0f), pixels_(alive_.size(), 0.0), samples_(alive_.size(), 0.0) {}
 
-    // Tiles outside the render region never live (inImage: each tile's pixels in the image).
+    // Tiles outside the render region never live (inImage: each tile's pixels in the image). A tile across the region's
+    // edge is judged by its pixels inside it alone: those outside never take a sample, so their error stays unknown, and
+    // the tiles along a region's border lived for ever and took the frame's samples (a region render, 2026-12-04).
     void deadForever(const std::vector<std::uint64_t>& inImage) {
+        inside_ = inImage;
         dead_.assign(alive_.size(), 0);
         for (size_t t = 0; t < alive_.size() && t < inImage.size(); ++t)
             if (!inImage[t]) dead_[t] = 1, alive_[t] = 0;
@@ -190,8 +195,10 @@ public:
                 double sum = 0, most = 0, rendered = 0;
                 int n = 0;
                 bool unknown = false;
+                const std::uint64_t in = t < inside_.size() ? inside_[t] : ~0ull;
                 for (int y = ty * 8; y < std::min(height_, ty * 8 + 8); ++y)
                     for (int x = tx * 8; x < std::min(width_, tx * 8 + 8); ++x) {
+                        if (!((in >> ((y - ty * 8) * 8 + (x - tx * 8))) & 1ull)) continue;
                         const size_t i = size_t(y) * size_t(width_) + size_t(x);
                         const float e = errors[i];
                         if (e < 0) unknown = true;
@@ -203,7 +210,7 @@ public:
                             rendered += s > 0 ? 1 : 0;
                         }
                     }
-                error_[t] = unknown ? -1.0f : areaError(float(sum), float(n));
+                error_[t] = unknown ? -1.0f : n ? areaError(float(sum), float(n)) : 0.0f;
                 pixels_[t] = rendered;
                 samples_[t] = most;
             }
@@ -309,6 +316,7 @@ private:
     int width_, height_, tilesX_, tilesY_;
     float target_, lastTarget_ = 0;
     std::vector<char> alive_, next_, dead_;
+    std::vector<std::uint64_t> inside_;  // each tile's pixels in the render region (deadForever); empty: all
     std::vector<float> ratio_, error_;
     std::vector<double> pixels_, samples_;  // with a budget: each tile's rendered pixels and its samples a pixel
     U32 generation_ = 0;

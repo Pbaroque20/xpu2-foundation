@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Bounded multi-lobe material jobs; keep native sampling and fallback ordering."""
 from .native_gpu_paths import once
 

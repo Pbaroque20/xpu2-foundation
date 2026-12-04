@@ -1,4 +1,6 @@
 # python
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Headless Modo probe: each scene in MOONRAY_PROBE_SCENES (';') read as the preview reads it (host.snapshot, the
 scene's render settings applied as the preview window applies them) and written as the preview hands it to the
 renderer: text with the geometry's long lists as binary (rdlb.py's split scene), and as text alone, into

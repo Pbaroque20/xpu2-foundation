@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Pointer-free Lambert capture for a single live native sample window.
 #include <array>
 #include <cstring>

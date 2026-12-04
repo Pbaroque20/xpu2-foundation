@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Evidence gates for bounded native-worker coalescing (not path migration)."""
 from xpu2.fused_film_evidence import validate_fused
 

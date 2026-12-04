@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Included once in Film.cc, after MoonRay headers and before its namespace.
 #include "deferred_film.h"
 #include "native_deferred_film.h"

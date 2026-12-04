@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library, shared CPU/CUDA: MoonRay's diffusion Bssrdfs
 // (shading/bssrdf NormalizedDiffusion and Dipole, their ISPC initialisation and
 // C++ evaluation and sampling, which MoonRay's vector mode hands its scalar

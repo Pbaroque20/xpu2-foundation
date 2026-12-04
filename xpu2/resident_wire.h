@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Shared host/CUDA wire constants. Keep this header free of host-only dependencies.
 #pragma once
 namespace xpu2 { namespace resident { namespace wire {

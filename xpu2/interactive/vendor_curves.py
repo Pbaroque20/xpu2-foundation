@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Writes curve_embree.h: MoonRay XPU's curve intersection code (OptixGPUMath.h's vector and curve functions, and the
 Embree 4 code MoonRay ported for round curves), unchanged but for the device qualifiers, so the same code compiles
 for the CPU lane and the GPU lane.

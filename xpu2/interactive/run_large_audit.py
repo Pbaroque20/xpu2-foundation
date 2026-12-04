@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Separate long-frame diagnostic; fixed-64 benchmark remains unchanged."""
 import argparse,json,time,traceback
 from pathlib import Path

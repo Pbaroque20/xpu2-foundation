@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Capture a restricted native numeric contribution stage, never native pointers."""
 from xpu2.profile_patch import replace
 

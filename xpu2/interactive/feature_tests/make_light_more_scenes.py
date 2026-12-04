@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """VDB light filters and mesh lights on subdivision surfaces: make_light_more_scenes.py <folder> <sphere.vdb>.
 The light filter scenes' spot through a VdbLightFilter over the fog sphere's grid (tinted; inverted and remapped;
 gaussian and spherical blur; quadratic interpolation; a missing file, density 1); the light scenes' mesh light on a

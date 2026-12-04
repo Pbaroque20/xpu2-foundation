@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private opt-in texture-residency and preview-cadence factorial experiment."""
 import json,time,traceback
 from pathlib import Path

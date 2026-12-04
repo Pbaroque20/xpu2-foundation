@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private mixed CPU/OptiX service. The feeder owns CUDA for its entire lifetime.
 // Requests only carry immutable prepared plans; no Modo API or native qualification.
 #pragma once

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // XPU2 diagnostic cache-aware continuation, using unchanged native samplers.
 #pragma once
 #include "sampler_state.h"

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """XPU2's placement-only and light-only updates against a full preparation, through the kit's own session (persistent.
 Session), headless with Modo's Python: a scene rendered, then one mesh moved (a delta: placements alone), then a light
 changed (a delta: lights alone), each update's picture beside the same scene rendered whole by a fresh session, and

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private experimental canonical-scene adapter. Preparation is NOT qualification.
 #pragma once
 #include "canonical_session.h"
@@ -9,6 +11,8 @@
 #include <atomic>
 #include <chrono>
 #include <thread>
+#include <condition_variable>
+#include <deque>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -44,6 +48,10 @@ using Tri=surface::Triangle;
 enum class Domain {Planar,DiffuseMesh,PlanarTextures,SurfaceTextures};
 inline bool isSpatial(Domain d){return d==Domain::DiffuseMesh||d==Domain::SurfaceTextures;}
 inline bool gpuTextures(Domain d){return d==Domain::PlanarTextures||d==Domain::SurfaceTextures;}
+// One of the kit's MoonRay Source Overrides (MOONRAY_MODO_*), read as the kit's patched MoonRay reads it: on unless its
+// variable is 0. The kit sets each to 1 or 0 from its preference, on by default; a session started by hand (moonray_xpu2
+// render, a farm's) has none set, and renders as Modo does, as its MoonRay fallback does.
+inline bool modoSourceOverride(const char* name){const char* v=std::getenv(name);return !v||v[0]!='0';}
 struct MeshData {std::string name;std::vector<V3> positions;std::vector<Tri> triangles;std::vector<std::shared_ptr<const ix::Buffer>> signature;
  // A plain polygon mesh (its own, still, not displaced): its signature without its node_xform (shape) and the node_xform
  // it was made at (placedBy, row vectors): a later preparation where only its node_xform changed takes it over, placed
@@ -125,7 +133,29 @@ struct Mesh {std::shared_ptr<const MeshData> data;unsigned material;int volume=-
  // its instancer (ownerInstancer) where its instances share their reference's data. Empty for an instancer's instances
  // baked each into a mesh of its own, which a move reads again whole.
  std::string owner;bool ownerInstancer=false;int ownerIndex=-1;  // ownerIndex: an instancer's instance, its place
+ // The geometry it was prepared from (an instancer's instance: its reference), the one a coarse plan's full detail names.
+ std::string geometry;
+ // Its material may let the camera see through it (seeThroughMaterial): the visibility cast goes on behind it
+ // (visibility_first.h). Host only.
+ bool seeThrough=false;
 };
+// Whether a material may let a camera ray through (glass, transmission, presence or opacity below one, or a map on
+// them), through its layered and switched inputs: what the visibility-first cast looks behind. Erring towards yes costs
+// only a ray more where it hits.
+inline bool seeThroughMaterial(const rdl::SceneObject& m,int depth=0){
+ const std::string& cls=m.getSceneClass().getName();
+ if(cls.find("Glass")!=std::string::npos||cls.find("Refractive")!=std::string::npos||cls.find("Dielectric")!=std::string::npos)return true;
+ if(depth>8)return false;
+ for(auto i=m.getSceneClass().beginAttributes();i!=m.getSceneClass().endAttributes();++i){const rdl::Attribute& a=**i;
+  const std::string& n=a.getName();
+  if(a.getType()==rdl::TYPE_FLOAT&&(n=="transmission"||n=="presence"||n=="opacity")){
+   const float v=m.get(rdl::AttributeKey<rdl::Float>(a));
+   if((n=="transmission"?v>0.0f:v<1.0f)||(a.isBindable()&&m.getBinding(a)))return true;}
+  else if(a.getType()==rdl::TYPE_SCENE_OBJECT){const rdl::SceneObject* c=m.get(rdl::AttributeKey<rdl::SceneObject*>(a));
+   if(c&&c->isA<rdl::Material>()&&seeThroughMaterial(*c,depth+1))return true;}
+  else if(a.getType()==rdl::TYPE_SCENE_OBJECT_VECTOR){for(const rdl::SceneObject* c:m.get(rdl::AttributeKey<rdl::SceneObjectVector>(a)))
+   if(c&&c->isA<rdl::Material>()&&seeThroughMaterial(*c,depth+1))return true;}}
+ return false;}
 // A plan mesh's curve set (curve_core.h) over its own arrays (host memory).
 inline curves::Set curveSet(const MeshData& m){curves::Set c;if(!m.curveBasis)return c;
  c.points=m.curvePoints.data();c.spans=m.curveSpans.data();c.curveSpans=m.curveSpanCounts.data();c.spanCount=unsigned(m.curveSpans.size()/3);
@@ -179,14 +209,20 @@ struct Plan {
     std::vector<MeshLightEntry> meshLightTables;
     unsigned bsdfSamples=1,lightSamples=1,maxDepth=0,maxDiffuseDepth=0,clampDepth=1;float rrThreshold=0,clampValue=0;
     float presenceThreshold=0.999f,presenceQuality=0.75f;
+    bool shadows=true;  // enable_shadowing
     unsigned maxGlossyDepth=0,maxMirrorDepth=0,maxHairDepth=0,maxPresenceDepth=0,shadowTerminatorFix=0;float roughnessClamping=0,transparencyThreshold=1;
     unsigned bssrdfSamples=4,maxSubsurfacePerPath=1,enableSss=1;
+    // Mirror and refraction bounces outside max_depth (MOONRAY_MODO_MIRROR_OUTSIDE_TOTAL, tools/port_mirror_outside_total.py).
+    unsigned mirrorOutsideTotal=1;
+    unsigned wireframePresence=1;  // MOONRAY_MODO_WIREFRAME_PRESENCE
     // The path tracer's materials (shade_material.h): one record per material, parameters in a pool.
     std::vector<shade::MaterialRecord> materialRecords;std::vector<float> materialPool;
     // World to MoonRay's render space: the camera's space at its first motion step (3x4 rows).
     float worldToRender[12]={1,0,0,0,0,1,0,0,0,0,1,0};
     // The volumes bound to meshes (volume_core.h), and MoonRay's volume scene variables.
     std::vector<volume::Shader> volumes;unsigned maxVolumeDepth=1,volumeIlluminationSamples=4,volumeOverlapMode=0;
+    // volume_indirect_samples (async_integrator.h volumeScatterIndirect).
+    unsigned volumeIndirectSamples=0;
     // VDB grids (volume_grid.h): each read once (shared with the next plan while its file is unchanged), and the
     // integrator's view of them; volume_quality and volume_shadow_quality.
     std::vector<std::shared_ptr<struct VdbGridData>> volumeGrids;std::vector<volume::Grid> volumeGridViews;
@@ -223,6 +259,21 @@ struct Plan {
     float textureDiffScale=1;
     // The camera's pixel sample map (uniform sampling): each pixel's sample count, rows from the bottom; empty: none.
     std::vector<unsigned> pixelSamples;
+    // Rhea's phase 2 (mixed::Config's frameCache ... qmcDepth; rhea/DESIGN.md): none in XPU2's own plans.
+    std::shared_ptr<const std::vector<float>> frameCache;float cacheToCamera[12]={};float cacheRaster[8]={};
+    float cacheContinue=1.0f,cacheDepthTolerance=0.02f;unsigned qmcDepth=0;
+    // Gather tiles (Rhea, rhea/DESIGN.md 9): each 8x8 tile's 64 pixels listed (~0u: none), so that a frame of scattered
+    // pixels (probes, or the pixels of one sample count) fills its tiles; empty: the image's own tiles, as always.
+    std::vector<unsigned> gather;
+    // A depth limit per pixel (Rhea's one frame, rhea/DESIGN.md 10): each pixel's samples that are full paths, the rest
+    // stopping at the first hit (max_depth 0); empty: every sample a full path, as always.
+    std::vector<unsigned> fullSamples;
+    // Each pixel's first sample in its sequence (rhea/rhea_realtime.h: a frame at rest continues the samples its pixels
+    // had, so that the frames' samples together stratify as one frame's would); empty: from the first, as always.
+    std::vector<unsigned> sampleBase;
+    // Textures read only from what the card holds (rhea/rhea_realtime.h: a camera move's frame reads the coarse levels
+    // and whatever tiles XPU2's frames at rest brought, streams none, and re-renders nothing); false: as always.
+    bool residentTextures = false;
     // Motion blur (meshMotionSteps, camera_core.h's cameraAtTime) and the camera's shutter bias (the samples' times).
     MotionParams motion;float shutterBias=0;
     // The lights moving under motion blur (light_core.h's LightMotion, by light index), and each light's record at the
@@ -254,10 +305,21 @@ using PlanView=std::shared_ptr<const Plan>;
 // bytes: the prepared geometry the machine's RAM holds (past it the scene falls back); gpuBytes: what the card holds (past
 // it the largest meshes are left to the CPU lane, Mesh::cpuOnly).
 // coarse: the coarse first pass's plan (coarse_geometry.h): lighter tessellation and dense meshes simplified.
-struct Limits {size_t vertices=16000000,triangles=16000000,bytes=1ull<<30,objects=1000000,pixels=8388608,gpuBytes=~size_t(0);bool coarse=false;};
+// fullDetail: in a coarse plan, the geometries (by name) prepared at full detail all the same, the rest stand-ins: the
+// camera's visible geometry first (visibility_first.h); a stand-in of the plan before is taken over as it is.
+// cancel: set, the preparation ends (Cancelled) before its next geometry, never inside a tessellation: the session's
+// quit, or a scene loaded anew, abandons the full plan behind a coarse first pass without waiting for it.
+struct Limits {size_t vertices=16000000,triangles=16000000,bytes=1ull<<30,objects=1000000,pixels=size_t(16384)*16384,gpuBytes=~size_t(0);bool coarse=false;
+ std::shared_ptr<const std::set<std::string>> fullDetail;std::shared_ptr<const std::atomic<bool>> cancel;};
+// A preparation abandoned (Limits::cancel).
+struct Cancelled:std::exception{const char* what()const noexcept override{return "preparation abandoned";}};
 // Whether the plan being prepared is the coarse first pass's (cpu::prepare sets it about the preparation; coarse_geometry.h).
 inline std::atomic<bool>& coarseTessellation(){static std::atomic<bool> on{false};return on;}
 // MoonRay's tessellation for the coarse pass: a quarter of the resolution, four times the screen error.
+// The coarse first pass gated on the tessellation cache (XPU2_SESSION_COARSE_CACHE_GATE=0: as before, the cache left
+// out of a coarse plan): a coarse plan reads the full plan's tessellation from the cache where it is there, keeps it at
+// full detail, and is the full plan itself where the cache held every mesh it would have made coarse.
+inline bool coarseCacheGate(){static const bool on=[]{const char* v=std::getenv("XPU2_SESSION_COARSE_CACHE_GATE");return !(v&&v[0]=='0');}();return on;}
 inline int coarseResolution(int resolution){return coarseTessellation()?std::max(1,resolution/4):resolution;}
 inline float coarseError(float error){return coarseTessellation()&&error>0.0f?error*4.0f:error;}
 // The most prepared geometry (positions and triangles) a session may ask for: its own budget is the machine's
@@ -430,6 +492,10 @@ inline void admitCamera(const rdl::SceneObject& camera,const rdl::SceneVariables
   {"PerspectiveCamera",{"focal","film_width_aperture","horizontal_film_offset","vertical_film_offset","pixel_aspect_ratio","dof","dof_aperture",
    "dof_focus_distance","bokeh","bokeh_sides","bokeh_image","bokeh_angle","bokeh_weight_location","bokeh_weight_strength","stereo_view",
    "stereo_interocular_distance","stereo_convergence_distance"}},
+  // The kit's tilt-shift camera (tools/port_tilt_shift.py): a perspective camera, and its lens's tilt.
+  {"TiltShiftCamera",{"focal","film_width_aperture","horizontal_film_offset","vertical_film_offset","pixel_aspect_ratio","dof","dof_aperture",
+   "dof_focus_distance","bokeh","bokeh_sides","bokeh_image","bokeh_angle","bokeh_weight_location","bokeh_weight_strength","stereo_view",
+   "stereo_interocular_distance","stereo_convergence_distance","lens_tilt","tilt_direction"}},
   {"OrthographicCamera",{"film_width_aperture","horizontal_film_offset","vertical_film_offset","pixel_aspect_ratio","dof","dof_aperture",
    "dof_focus_distance","bokeh","bokeh_sides","bokeh_image","bokeh_angle","bokeh_weight_location","bokeh_weight_strength"}},
   {"SphericalCamera",{"min_latitude","max_latitude","latitude_zoom_offset","min_longitude","max_longitude","longitude_zoom_offset","focal",
@@ -472,8 +538,8 @@ inline void admitCamera(const rdl::SceneObject& camera,const rdl::SceneVariables
  cam.nearClip=get<rdl::Float>(camera,"near");cam.farClip=get<rdl::Float>(camera,"far");
  need(std::isfinite(cam.nearClip)&&std::isfinite(cam.farClip),name+": invalid clipping planes");
  auto fin=[&](float v,const char* what){need(std::isfinite(v),name+": invalid "+std::string(what));return v;};
- if(cls=="PerspectiveCamera"||cls=="OrthographicCamera"){
-  const bool perspective=cls=="PerspectiveCamera";
+ if(cls=="PerspectiveCamera"||cls=="OrthographicCamera"||cls=="TiltShiftCamera"){
+  const bool perspective=cls!="OrthographicCamera";
   cam.type=perspective?surface::CameraPerspective:surface::CameraOrthographic;
   // ProjectiveCamera::updateImpl: the aperture window, screen to raster, raster to camera.
   const float invAspect=cam.apertureHeight/cam.apertureWidth;
@@ -533,6 +599,17 @@ inline void admitCamera(const rdl::SceneObject& camera,const rdl::SceneVariables
       if(opened){need(data!=nullptr,name+": the bokeh image has no level MoonRay can sample");plan.bokehImage=data;cam.bokeh=2;cam.bokehImage=&data->view;imaged=true;}
      }
      if(!imaged&&sides>=3){cam.bokeh=1;cam.bokehSides=sides;}
+    }
+    // The kit's TiltShiftCamera (tools/port_tilt_shift.py): its tilted lens's plane of focus, leaned as its updateImpl
+    // leans it, by the same sums, unless MOONRAY_MODO_TILT_SHIFT=0.
+    if(cls=="TiltShiftCamera"&&modoSourceOverride("MOONRAY_MODO_TILT_SHIFT")){
+     const float tilt=sm::deg2rad(get<rdl::Float>(camera,"lens_tilt"));
+     if(tilt!=0.0f){
+      const float focal=sm::max(focalLength,0.00001f)/worldToMm,direction=sm::deg2rad(get<rdl::Float>(camera,"tilt_direction"));
+      const float slope=cam.focusDistance*sm::sin(tilt)/focal;
+      const sm::Vec3f n=sm::normalize(sm::Vec3f(-slope*sm::sin(direction),slope*sm::cos(direction),1.0f));
+      cam.focusNormal=V3{fin(n.x,"lens tilt"),fin(n.y,"lens tilt"),fin(n.z,"lens tilt")};
+     }
     }
    }
   }
@@ -678,6 +755,35 @@ inline V3 xformPointF(const float m[4][3],const rdl::Vec3f& p){
  V3 r;for(int c=0;c<3;++c){const float yz=p.y*m[1][c]+p.z*m[2][c];(&r.x)[c]=(p.x*m[0][c]+yz)+m[3][c];}return r;}
 // A displacement for the tessellation (SubdDisplacement): the DLL's callback and its user data.
 struct SubdDisplaceCall{X2SubdDisplaceFn fn=nullptr;void* user=nullptr;X2SubdDisplaceAttrFn with=nullptr;};
+// A dicing camera's frustums as MoonRay's tessellation reads them (GeometryManager::getDicingCameraFrustums): the
+// scene's dicing camera, else the geometry's, if a PerspectiveCamera: its own frustums over the render region, their clip
+// planes moved into the main camera's render space (w2r) by its node transform, and its world to render. False where
+// there is none (any other camera class leaves the main camera's: MoonRay warns). The tessellation's input and the
+// tessellation cache's key (geometryKey) both take them from here, so that a cached mesh's key holds what shaped it.
+inline bool dicingFrustums(const rdl::SceneObject& o,const rdl::Mat4d& w2r,std::vector<float>& outC2S,std::vector<float>& outPlanes,
+                           std::vector<int>& outViewports,double world2render[16]){
+ outC2S.clear(),outPlanes.clear(),outViewports.clear();
+ {const rdl::SceneVariables& sv=o.getSceneClass().getSceneContext()->getSceneVariables();
+  const rdl::SceneObject* dc=get<rdl::SceneObject*>(sv,"dicing_camera");if(!dc)dc=get<rdl::SceneObject*>(o,"dicing_camera");
+  if(dc&&dc->getSceneClass().getName()=="PerspectiveCamera"){namespace sm=scene_rdl2::math;
+   const auto ap=sv.getRezedApertureWindow(),rg=sv.getRezedRegionWindow();
+   const float apW=float(ap.width()),apH=float(ap.height()),regionX=float(rg.min().x-ap.min().x),regionY=float(rg.min().y-ap.min().y),invAspect=apH/apW;
+   float interocular=0.0f;const int view=get<rdl::Int>(*dc,"stereo_view");if(view!=0)interocular=(view==1?0.5f:-0.5f)*get<rdl::Float>(*dc,"stereo_interocular_distance");
+   const float offX=2*regionX/apW,offY=2*regionY/apH,wR=2*float(rg.width())/apW,hR=2*float(rg.height())/apH;
+   const std::array<float,4> region{-1.0f+offX,invAspect*(-1.0f+offY),-1.0f+offX+wR,invAspect*(-1.0f+offY+hR)};
+   const rdl::Mat4d dicingRender2World=dc->get<rdl::Mat4d>("node_xform");
+   const rdl::Mat4d moveInverse=(dicingRender2World*w2r).inverse();
+   for(int close=0;close<2;++close){const sm::Mat4f c=cameraProjection(*dc,true,region,interocular,close==1);
+    for(int i=0;i<4;++i)for(int j=0;j<4;++j)outC2S.push_back(c[i][j]);
+    const float planes[6][4]={{c[0][3]-c[0][0],c[1][3]-c[1][0],c[2][3]-c[2][0],c[3][3]-c[3][0]},{c[0][3]+c[0][0],c[1][3]+c[1][0],c[2][3]+c[2][0],c[3][3]+c[3][0]},
+                              {c[0][3]+c[0][1],c[1][3]+c[1][1],c[2][3]+c[2][1],c[3][3]+c[3][1]},{c[0][3]-c[0][1],c[1][3]-c[1][1],c[2][3]-c[2][1],c[3][3]-c[3][1]},
+                              {c[0][3]-c[0][2],c[1][3]-c[1][2],c[2][3]-c[2][2],c[3][3]-c[3][2]},{c[0][3]+c[0][2],c[1][3]+c[1][2],c[2][3]+c[2][2],c[3][3]+c[3][2]}};
+    // Frustum::transformClipPlanes: each plane times the transform's inverse (as a column).
+    for(const auto& pl:planes)for(int i=0;i<4;++i)outPlanes.push_back(float(moveInverse[i][0]*pl[0]+moveInverse[i][1]*pl[1]+moveInverse[i][2]*pl[2]+moveInverse[i][3]*pl[3]));
+    const int vx=int(regionX),vy=int(regionY);outViewports.insert(outViewports.end(),{vx,vy,vx+int(rg.width()),vy+int(rg.height())});}
+   const rdl::Mat4d dicingWorld2Render=dicingRender2World.inverse();for(int i=0;i<4;++i)for(int j=0;j<4;++j)world2render[4*i+j]=dicingWorld2Render[i][j];
+   return true;}}
+ return false;}
 // A mesh as the DLL takes it (X2SubdInput, render space), handed to call with its primitive attributes (control, in
 // the input's order) and world to render.
 template<class Call> inline auto withMeshInput(const rdl::SceneObject& o,const rdl::Layer& layer,const Plan& plan,const rdl::Mat4d& objectToWorld,
@@ -731,30 +837,12 @@ template<class Call> inline auto withMeshInput(const rdl::SceneObject& o,const r
  in.frustumCount=unsigned(plan.frustumViewports.size()/4);in.frustumC2S=plan.frustumC2S.data();in.frustumPlanes=plan.frustumPlanes.data();in.frustumViewports=plan.frustumViewports.data();
  in.hasFishtum=plan.fishtum?1:0;for(int i=0;i<9;++i)in.fishtum[i]=plan.fishtumData[i];
  for(int i=0;i<16;++i)in.world2render[i]=plan.world2render[i];
- // A dicing camera (the scene's, else the geometry's; GeometryManager::getDicingCameraFrustums): a PerspectiveCamera's
- // own frustums over the render region, their clip planes moved into the main camera's render space by its node
- // transform, and its world to render; any other camera class leaves the main camera's (MoonRay warns).
- std::vector<float> dicingC2S,dicingPlanes;std::vector<int> dicingViewports;
- {const rdl::SceneVariables& sv=o.getSceneClass().getSceneContext()->getSceneVariables();
-  const rdl::SceneObject* dc=get<rdl::SceneObject*>(sv,"dicing_camera");if(!dc)dc=get<rdl::SceneObject*>(o,"dicing_camera");
-  if(dc&&dc->getSceneClass().getName()=="PerspectiveCamera"){namespace sm=scene_rdl2::math;
-   const auto ap=sv.getRezedApertureWindow(),rg=sv.getRezedRegionWindow();
-   const float apW=float(ap.width()),apH=float(ap.height()),regionX=float(rg.min().x-ap.min().x),regionY=float(rg.min().y-ap.min().y),invAspect=apH/apW;
-   float interocular=0.0f;const int view=get<rdl::Int>(*dc,"stereo_view");if(view!=0)interocular=(view==1?0.5f:-0.5f)*get<rdl::Float>(*dc,"stereo_interocular_distance");
-   const float offX=2*regionX/apW,offY=2*regionY/apH,wR=2*float(rg.width())/apW,hR=2*float(rg.height())/apH;
-   const std::array<float,4> region{-1.0f+offX,invAspect*(-1.0f+offY),-1.0f+offX+wR,invAspect*(-1.0f+offY+hR)};
-   const rdl::Mat4d dicingRender2World=dc->get<rdl::Mat4d>("node_xform");
-   const rdl::Mat4d moveInverse=(dicingRender2World*w2r).inverse();
-   for(int close=0;close<2;++close){const sm::Mat4f c=cameraProjection(*dc,true,region,interocular,close==1);
-    for(int i=0;i<4;++i)for(int j=0;j<4;++j)dicingC2S.push_back(c[i][j]);
-    const float planes[6][4]={{c[0][3]-c[0][0],c[1][3]-c[1][0],c[2][3]-c[2][0],c[3][3]-c[3][0]},{c[0][3]+c[0][0],c[1][3]+c[1][0],c[2][3]+c[2][0],c[3][3]+c[3][0]},
-                              {c[0][3]+c[0][1],c[1][3]+c[1][1],c[2][3]+c[2][1],c[3][3]+c[3][1]},{c[0][3]-c[0][1],c[1][3]-c[1][1],c[2][3]-c[2][1],c[3][3]-c[3][1]},
-                              {c[0][3]-c[0][2],c[1][3]-c[1][2],c[2][3]-c[2][2],c[3][3]-c[3][2]},{c[0][3]+c[0][2],c[1][3]+c[1][2],c[2][3]+c[2][2],c[3][3]+c[3][2]}};
-    // Frustum::transformClipPlanes: each plane times the transform's inverse (as a column).
-    for(const auto& pl:planes)for(int i=0;i<4;++i)dicingPlanes.push_back(float(moveInverse[i][0]*pl[0]+moveInverse[i][1]*pl[1]+moveInverse[i][2]*pl[2]+moveInverse[i][3]*pl[3]));
-    const int vx=int(regionX),vy=int(regionY);dicingViewports.insert(dicingViewports.end(),{vx,vy,vx+int(rg.width()),vy+int(rg.height())});}
-   const rdl::Mat4d dicingWorld2Render=dicingRender2World.inverse();for(int i=0;i<4;++i)for(int j=0;j<4;++j)in.world2render[4*i+j]=dicingWorld2Render[i][j];
-   in.frustumCount=2;in.frustumC2S=dicingC2S.data();in.frustumPlanes=dicingPlanes.data();in.frustumViewports=dicingViewports.data();in.hasFishtum=0;}}
+ // A dicing camera (the scene's, else the geometry's; GeometryManager::getDicingCameraFrustums): its frustums
+ // (dicingFrustums), else the main camera's.
+ std::vector<float> dicingC2S,dicingPlanes;std::vector<int> dicingViewports;double dicingW2R[16];
+ if(dicingFrustums(o,w2r,dicingC2S,dicingPlanes,dicingViewports,dicingW2R)){
+  for(int i=0;i<16;++i)in.world2render[i]=dicingW2R[i];
+  in.frustumCount=2;in.frustumC2S=dicingC2S.data();in.frustumPlanes=dicingPlanes.data();in.frustumViewports=dicingViewports.data();in.hasFishtum=0;}
  in.enableDisplacement=displaceCall.fn||displaceCall.with?1:0;in.displace=displaceCall.fn;in.displaceUser=displaceCall.user;in.displaceWith=displaceCall.with;
  // Primitive attributes (UserData, processArbitraryData at the control mesh's rate counts: a face uniform, a vertex
  // varying or vertex, a face-vertex face varying), interpolated by MoonRay's tessellation.
@@ -875,7 +963,9 @@ inline std::shared_ptr<const PolySurface> tessellatePolygons(const rdl::SceneObj
    if(out.normalKind==3){s->normals.resize(n);parallelRange(n,[&](size_t a,size_t b){for(size_t i=a;i<b;++i)s->normals[i]=vec(out.normals+3*i);});
     if(out.normalSteps>1){s->normals1.resize(n);parallelRange(n,[&](size_t a,size_t b){for(size_t i=a;i<b;++i)s->normals1[i]=vec(out.normals+3*(n+i));});}}
    else if(out.normalKind==4){const size_t c=size_t(out.faceCount)*4;s->normals.resize(c);
-    parallelRange(c,[&](size_t a,size_t b){for(size_t i=a;i<b;++i)s->normals[i]=vec(out.normals+3*i);});}
+    parallelRange(c,[&](size_t a,size_t b){for(size_t i=a;i<b;++i)s->normals[i]=vec(out.normals+3*i);});
+    // A moving displaced mesh's corners at their second time step (its hard edges' normals: modo_hard_edges.h).
+    if(out.normalSteps>1){s->normals1.resize(c);parallelRange(c,[&](size_t a,size_t b){for(size_t i=a;i<b;++i)s->normals1[i]=vec(out.normals+3*(c+i));});}}
    s->faces.assign(out.indices,out.indices+4*size_t(out.faceCount));s->controlFace.assign(out.controlFace,out.controlFace+out.faceCount);
    s->st.assign(out.st,out.st+8*size_t(out.faceCount));s->fourCorners=out.tessellated||out.quadBase;
    for(unsigned k=0;k<out.attributeCount;++k){const auto& a=control.prims[k];const auto& r=out.attributes[k];
@@ -914,13 +1004,14 @@ inline std::shared_ptr<MeshData> polygonMesh(const PolySurface& s,const std::vec
  std::vector<size_t> first(faceCount+1,0);
  for(size_t f=0;f<faceCount;++f)first[f+1]=first[f]+(halves[f]&1u)+(halves[f]>>1&1u);
  const size_t count=first[faceCount];
- m->triangles.resize(count);made.resize(count);m->uvs.resize(6*count);if(s.normalKind==4)m->normals.resize(3*count);if(polyVertices)m->polyVertices.resize(4*count);
+ m->triangles.resize(count);made.resize(count);m->uvs.resize(6*count);if(s.normalKind==4)m->normals.resize(3*count);if(s.normalKind==4&&!s.normals1.empty())m->normals1.resize(3*count);if(polyVertices)m->polyVertices.resize(4*count);
  parallelRange(faceCount,[&](size_t from,size_t to){for(size_t f=from;f<to;++f){size_t k=first[f];const unsigned* c=s.faces.data()+4*f;
   for(unsigned half=0;half<2;++half){if(!(halves[f]>>half&1u))continue;
    m->triangles[k]={c[corners[half][0]],c[corners[half][1]],c[corners[half][2]]};made[k]={f,half};
    if(polyVertices){unsigned* p=m->polyVertices.data()+4*k;p[0]=c[0];p[1]=c[1];p[2]=c[2];p[3]=s.fourCorners?c[3]:~0u;}
    for(unsigned j=0;j<3;++j){const unsigned corner=corners[half][j];m->uvs[6*k+2*j]=s.st[8*f+2*corner];m->uvs[6*k+2*j+1]=s.st[8*f+2*corner+1];
-    if(s.normalKind==4)m->normals[3*k+j]=s.normals[4*f+corner];}
+    if(s.normalKind==4)m->normals[3*k+j]=s.normals[4*f+corner];
+    if(s.normalKind==4&&!s.normals1.empty())m->normals1[3*k+j]=s.normals1[4*f+corner];}
    ++k;}}});
  need(!m->triangles.empty(),name+": no triangle of any area");
  m->uvRate=shade::RateFaceVarying;if(s.normalKind==4)m->normalRate=shade::RateFaceVarying;
@@ -982,7 +1073,7 @@ inline bool meshHasMotion(const rdl::SceneObject& o){
  namespace sm=scene_rdl2::math;
  if(!sm::isEqual(sm::toFloat(o.get<rdl::Mat4d>("node_xform",rdl::TIMESTEP_BEGIN)),sm::toFloat(o.get<rdl::Mat4d>("node_xform",rdl::TIMESTEP_END))))return true;
  // Asked of any geometry: ModoFurGeometry has none of these lists, and asking one it does not have throws.
- // A second step the same as the first is no motion: the kit writes one for meshes that do not deform (Hydra's).
+ // A second step the same as the first is no motion: the kit writes one for meshes that do not deform (a test scene's).
  for(const char* name:{"vertex_list_1","velocity_list_0","velocity_list_1","accleration_list"})
   for(auto i=o.getSceneClass().beginAttributes();i!=o.getSceneClass().endAttributes();++i)
    if((*i)->getName()==name&&!o.get<rdl::Vec3fVector>(name).empty()&&
@@ -2098,7 +2189,7 @@ inline void admitCurves(const rdl::SceneObject& o,const rdl::Mat4d& transform,Me
  std::vector<unsigned> counts;std::vector<float> points;  // object space: x, y, z, radius
  int type=0;
  if(fur){
-  {std::set<std::string> allowed{"file","curves_subtype","tessellation_rate","node_xform"};allowed.insert(geometryVisibilityAttributes().begin(),geometryVisibilityAttributes().end());attributes(o,allowed);}
+  {std::set<std::string> allowed{"file","curves_subtype","tessellation_rate","node_xform"};allowed.insert(geometryVisibilityAttributes().begin(),geometryVisibilityAttributes().end());attributes(o,allowed,{},{"node_xform"});}
   const std::string path=get<rdl::String>(o,"file");std::ifstream source(path,std::ios::binary);
   char magic[4];uint32_t fibres=0;uint64_t total=0;float ends[2];
   need(bool(source.read(magic,4))&&std::memcmp(magic,"MFC1",4)==0&&bool(source.read(reinterpret_cast<char*>(&fibres),4))&&bool(source.read(reinterpret_cast<char*>(&total),8))&&bool(source.read(reinterpret_cast<char*>(ends),8)),o.getName()+": cannot read the fur file");
@@ -2203,6 +2294,26 @@ inline void admitCurves(const rdl::SceneObject& o,const rdl::Mat4d& transform,Me
     need(std::isfinite(step[4*i+3])&&step[4*i+3]>=0,o.getName()+": invalid curve point");}
    if(k==0)m.curvePoints=std::move(step);else m.curveSteps.push_back(std::move(step));}
   for(const auto& s:m.curveSteps)m.curveStepPointers.push_back(s.data());
+ }
+ // Fur (ModoFurGeometry) on a moving skin: the kit gives it node_xform as blur(open, close) (7aba340b). Its points at
+ // the shutter's two ends through the transform there (applyTransformation: geometry2render lerped at each step's time),
+ // the radii scaled by each; it was refused ("animated value unsupported") and the frame fell back to MoonRay.
+ if(fur&&motion&&motion->on){namespace sm=scene_rdl2::math;
+  const sm::Mat4f x0=sm::toFloat(o.get<rdl::Mat4d>("node_xform",rdl::TIMESTEP_BEGIN)),x1=sm::toFloat(o.get<rdl::Mat4d>("node_xform",rdl::TIMESTEP_END));
+  if(!sm::isEqual(x0,x1)){
+   std::vector<float> first;
+   for(int k=0;k<2;++k){const float t=k?motion->closeDelta:motion->openDelta;
+    const sm::Xform3f p2r(sm::lerp(sm::xform<sm::Xform3f>(x0),sm::xform<sm::Xform3f>(x1),t));
+    const float s=(sm::length(p2r.l.vx)+sm::length(p2r.l.vy)+sm::length(p2r.l.vz))/3.f;
+    std::vector<float> step(points.size());
+    for(size_t i=0;i<vertices;++i){const sm::Vec3f q=sm::transformPoint(p2r,sm::Vec3f(points[4*i],points[4*i+1],points[4*i+2]));
+     step[4*i]=q.x;step[4*i+1]=q.y;step[4*i+2]=q.z;step[4*i+3]=points[4*i+3]*s;
+     need(std::isfinite(q.x)&&std::isfinite(q.y)&&std::isfinite(q.z)&&std::isfinite(step[4*i+3])&&step[4*i+3]>=0&&
+          std::abs(q.x)<=10000&&std::abs(q.y)<=10000&&std::abs(q.z)<=10000,o.getName()+": invalid curve point");}
+    if(k==0)first=std::move(step);else m.curveSteps.push_back(std::move(step));}
+   m.curvePoints=std::move(first);
+   for(const auto& s:m.curveSteps)m.curveStepPointers.push_back(s.data());
+  }
  }
  // The index buffer: a span's first point, its curve, its place along the curve.
  unsigned offset=0;
@@ -2761,13 +2872,16 @@ inline bool admitMeshLight(const rdl::SceneObject& o,float sceneScale,const rdl:
 // tessellation (cameraDependent). A mapped volume's settings are worked out again at the new render origin.
 inline void admitCamera(const rdl::SceneObject& camera,const rdl::SceneVariables& sv,Plan& plan,const Plan* previous);
 // why, where given: what kept the camera from being taken alone (the session's log).
-inline bool updateCamera(Plan& plan,const rdl::SceneContext& context,std::string* why=nullptr){
+// keepCameraGeometry: geometry tessellated for the camera (cameraDependent) kept as it was tessellated, for the camera it
+// was made for (XPU2 RT's drag steps: the user's sea re-tessellated at every step, 0.7 s each; the release tessellates it
+// again for its camera).
+inline bool updateCamera(Plan& plan,const rdl::SceneContext& context,std::string* why=nullptr,bool keepCameraGeometry=false){
  const auto& sv=context.getSceneVariables();
  auto* camera=get<rdl::SceneObject*>(sv,"camera");
  auto refuse=[&](const char* reason){if(why)*why=reason;return false;};
  if(!camera||!plan.paths)return refuse("no camera, or not the path tracer");
  if(plan.camera.type==surface::CameraBake)return refuse("a bake camera");
- if(plan.cameraDependent)return refuse("geometry tessellated for the camera (adaptive tessellation)");
+ if(plan.cameraDependent&&!keepCameraGeometry)return refuse("geometry tessellated for the camera (adaptive tessellation)");
  if(!plan.filterLists.empty())return refuse("light filters");
  if(!plan.pixelSamples.empty()||!get<rdl::String>(*camera,"pixel_sample_map").empty())return refuse("a pixel sample map");
  if(!(motionParams(sv,camera)==plan.motion))return refuse("the camera's motion blur changed");
@@ -2980,31 +3094,54 @@ inline std::shared_ptr<MeshData> loadGeometry(const std::string& key){
  sf::last_write_time(path,sf::file_time_type::clock::now(),ec);  // the most recently used, last to be let go
  geometryCacheCounts().reused++;geometryCacheCounts().reusedBytes+=size_t(size);
  return m;}
-// The cache's writers, joined before the session ends (finishGeometryCache): a session that exited while one wrote left
-// the file unfinished, and the next session tessellated again.
-inline std::mutex& cacheWritersLock(){static std::mutex m;return m;}
-inline std::vector<std::thread>& cacheWriters(){static std::vector<std::thread> w;return w;}
-inline void finishGeometryCache(){std::vector<std::thread> w;{std::lock_guard<std::mutex> g(cacheWritersLock());w.swap(cacheWriters());}for(auto& t:w)if(t.joinable())t.join();}
-// A mesh's prepared data into the cache, on a thread of its own (written under another name, then renamed, so that a
-// file the cache holds is whole), the oldest files let go past the cache's size.
+// The cache's writer: one thread taking the meshes to write in turn (saveGeometry), started with the first and joined
+// before the session ends (finishGeometryCache): a session that exited while it wrote left the file unfinished, and the
+// next session tessellated again. One thread for them all: a thread for each, and each trimming the folder after it, a
+// car's 334 plain meshes slowed the preparation that made them threefold.
+struct CacheWriter{std::mutex lock;std::condition_variable wake;std::deque<std::function<void()>> queue;
+ std::thread thread;bool stopping=false;};
+inline CacheWriter& cacheWriter(){static CacheWriter w;return w;}
+inline void writeGeometryFile(const std::string& key,const MeshData& mesh){
+ namespace sf=std::filesystem;std::error_code ec;const sf::path folder=geometryCacheFolder();sf::create_directories(folder,ec);
+ const sf::path path=folder/(key+".x2g"),part=folder/(key+".part");const MeshData* m=&mesh;
+ {std::ofstream f(part,std::ios::binary|std::ios::trunc);if(!f)return;const uint32_t head[2]={GeometryCacheMagic,GeometryCacheVersion};f.write(reinterpret_cast<const char*>(head),8);
+  const uint32_t rates[3]={m->normalRate,m->uvRate,m->instanced?1u:0u};f.write(reinterpret_cast<const char*>(rates),12);f.write(reinterpret_cast<const char*>(m->worldToObject),sizeof m->worldToObject);
+  writeVector(f,m->positions);writeVector(f,m->triangles);writeVector(f,m->normals);writeVector(f,m->uvs);writeVector(f,m->prims);writeVector(f,m->primData);
+  writeVector(f,m->polyVertices);writeVector(f,m->dpds);writeVector(f,m->dpdt);writeVector(f,std::vector<char>(m->displacementKey.begin(),m->displacementKey.end()));
+  if(!f){f.close();sf::remove(part,ec);return;}}
+ sf::rename(part,path,ec);if(ec)sf::remove(part,ec);}
+// The folder brought back within its size, the oldest files let go (once the writer has nothing more to write).
+inline void trimGeometryCache(){
+ namespace sf=std::filesystem;std::error_code ec;const sf::path folder=geometryCacheFolder();
+ double gb=20;if(const char* v=std::getenv("XPU2_SESSION_GEOMETRY_CACHE_GB"))gb=std::max(0.1,std::atof(v));
+ std::vector<std::pair<sf::file_time_type,sf::path>> files;uint64_t total=0;
+ for(const auto& e:sf::directory_iterator(folder,ec))if(e.path().extension()==".x2g"){total+=uint64_t(e.file_size(ec));files.push_back({e.last_write_time(ec),e.path()});}
+ std::sort(files.begin(),files.end());
+ for(const auto& [when,file]:files){if(double(total)<=gb*double(1ull<<30))break;total-=uint64_t(sf::file_size(file,ec));sf::remove(file,ec);}}
+inline void finishGeometryCache(){
+ CacheWriter& w=cacheWriter();{std::lock_guard<std::mutex> g(w.lock);w.stopping=true;}w.wake.notify_all();
+ if(w.thread.joinable())w.thread.join();
+ std::lock_guard<std::mutex> g(w.lock);w.stopping=false;}
+// A mesh's prepared data into the cache, by the writer (written under another name, then renamed, so that a file the
+// cache holds is whole). A mesh's data is never changed once made (a move places it by an instance's transform), so the
+// writer reads it while the session goes on.
+// A job for the writer (a file into the cache), done in turn after those before it.
+inline void cacheWrite(std::function<void()> job){
+ CacheWriter& w=cacheWriter();std::lock_guard<std::mutex> g(w.lock);
+ w.queue.push_back(std::move(job));
+ if(!w.thread.joinable())w.thread=std::thread([&w]{
+  for(;;){std::function<void()> next;
+   {std::unique_lock<std::mutex> g(w.lock);w.wake.wait(g,[&w]{return !w.queue.empty()||w.stopping;});
+    if(w.queue.empty()){break;}
+    next=std::move(w.queue.front());w.queue.pop_front();}
+   next();
+   bool idle=false;{std::lock_guard<std::mutex> g(w.lock);idle=w.queue.empty();}
+   if(idle)trimGeometryCache();}});
+ w.wake.notify_one();}
 inline void saveGeometry(const std::string& key,std::shared_ptr<const MeshData> m){
  if(!m->steps.empty()||m->points||m->curveBasis||m->gate)return;
  geometryCacheCounts().saved++;
- std::thread writer([key,m]{namespace sf=std::filesystem;std::error_code ec;const sf::path folder=geometryCacheFolder();sf::create_directories(folder,ec);
-  const sf::path path=folder/(key+".x2g"),part=folder/(key+".part");
-  {std::ofstream f(part,std::ios::binary|std::ios::trunc);if(!f)return;const uint32_t head[2]={GeometryCacheMagic,GeometryCacheVersion};f.write(reinterpret_cast<const char*>(head),8);
-   const uint32_t rates[3]={m->normalRate,m->uvRate,m->instanced?1u:0u};f.write(reinterpret_cast<const char*>(rates),12);f.write(reinterpret_cast<const char*>(m->worldToObject),sizeof m->worldToObject);
-   writeVector(f,m->positions);writeVector(f,m->triangles);writeVector(f,m->normals);writeVector(f,m->uvs);writeVector(f,m->prims);writeVector(f,m->primData);
-   writeVector(f,m->polyVertices);writeVector(f,m->dpds);writeVector(f,m->dpdt);writeVector(f,std::vector<char>(m->displacementKey.begin(),m->displacementKey.end()));
-   if(!f){f.close();sf::remove(part,ec);return;}}
-  sf::rename(part,path,ec);if(ec){sf::remove(part,ec);return;}
-  double gb=20;if(const char* v=std::getenv("XPU2_SESSION_GEOMETRY_CACHE_GB"))gb=std::max(0.1,std::atof(v));
-  std::vector<std::pair<sf::file_time_type,sf::path>> files;uint64_t total=0;
-  for(const auto& e:sf::directory_iterator(folder,ec))if(e.path().extension()==".x2g"){total+=uint64_t(e.file_size(ec));files.push_back({e.last_write_time(ec),e.path()});}
-  std::sort(files.begin(),files.end());
-  for(const auto& [when,file]:files){if(double(total)<=gb*double(1ull<<30)||file==path)break;total-=uint64_t(sf::file_size(file,ec));sf::remove(file,ec);}
- });
- std::lock_guard<std::mutex> g(cacheWritersLock());cacheWriters().push_back(std::move(writer));}
+ cacheWrite([key,m=std::move(m)]{writeGeometryFile(key,*m);});}
 // A mesh's key: what shaped its tessellation.
 inline std::string geometryKey(const rdl::SceneObject& o,const std::vector<std::shared_ptr<const ix::Buffer>>& sig,const std::string& displacementKey,
                                const Plan& plan,bool shared,const rdl::SceneVariables& sv){
@@ -3016,9 +3153,10 @@ inline std::string geometryKey(const rdl::SceneObject& o,const std::vector<std::
  if(texture::overflowCompress().load()){const unsigned char compressed=1;k.add(&compressed,1);}
  // Fitted to their meshes on screen, and halved from there.
  if(texture::overflowFitted().load()){const unsigned halvings=texture::overflowHalvings().load()+1;k.add(&halvings,sizeof halvings);}
- // The kit's MoonRay Source Overrides (their switches can change what a displacement's maps give).
+ // The kit's MoonRay Source Overrides (their switches can change what a displacement's maps give), as each is read:
+ // unset and 1 the same tessellation, and the kit's 1 and 0 keyed as before.
  for(const char* name:{"MOONRAY_MODO_TOON_TERMINATOR","MOONRAY_MODO_TOON_ALBEDO","MOONRAY_MODO_USD_SPECULAR","MOONRAY_MODO_OPAQUE_ALPHA",
-                       "MOONRAY_MODO_TRANSMISSION_ROUGHNESS"}){const char* v=std::getenv(name);k.add(std::string(name)+"="+(v?v:""));}
+                       "MOONRAY_MODO_TRANSMISSION_ROUGHNESS","MOONRAY_MODO_SRGB_CURVE"})k.add(std::string(name)+"="+(modoSourceOverride(name)?"1":"0"));
  // The textures' files as they are now (a file changed under the same name is another tessellation): each read once while
  // the session holds it (texture::File::stamp), the same bytes as read here for every piece before.
  for(const auto& f:plan.textures){k.add(f->name.string());const auto& s=f->stamp();k.add(&s.size,sizeof s.size);k.add(&s.when,sizeof s.when);}
@@ -3029,7 +3167,14 @@ inline std::string geometryKey(const rdl::SceneObject& o,const std::vector<std::
  k.add(&dll.first,sizeof dll.first);k.add(&dll.second,sizeof dll.second);
  // Adaptive tessellation follows the camera: its frustums and render space.
  if(get<rdl::Float>(o,"adaptive_error")>0.0f){k.add(plan.frustumC2S.data(),plan.frustumC2S.size()*sizeof(float));k.add(plan.frustumPlanes.data(),plan.frustumPlanes.size()*sizeof(float));
-  k.add(plan.frustumViewports.data(),plan.frustumViewports.size()*sizeof(int));k.add(plan.world2render,sizeof plan.world2render);}
+  k.add(plan.frustumViewports.data(),plan.frustumViewports.size()*sizeof(int));k.add(plan.world2render,sizeof plan.world2render);
+  // A dicing camera's frustums too, as the tessellation takes them (dicingFrustums): Modo's preview names one wherever the
+  // scene's displacement tessellation is fixed, and its adaptive meshes had not been kept.
+  rdl::Mat4d w2r;for(int i=0;i<4;++i)for(int j=0;j<4;++j)w2r[i][j]=plan.world2render[4*i+j];
+  std::vector<float> c2s,planes;std::vector<int> viewports;double dicingW2R[16];
+  const unsigned char dicing=dicingFrustums(o,w2r,c2s,planes,viewports,dicingW2R)?1:0;k.add(&dicing,1);
+  if(dicing){k.add(c2s.data(),c2s.size()*sizeof(float));k.add(planes.data(),planes.size()*sizeof(float));k.add(viewports.data(),viewports.size()*sizeof(int));
+   k.add(dicingW2R,sizeof dicingW2R);}}
  return k.hex();}
 // A mesh MoonRay tessellates on a worker of its own (the tessellation handler, INDEXER.md section 16): the scene's other
 // meshes are prepared meanwhile, and its plan mesh (index mesh) takes the result after the loop, with its budget and
@@ -3092,12 +3237,19 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   }
  }
  need(verts*sizeof(V3)+tris*sizeof(Tri)<=limits.bytes,geometryBudgetText(verts*sizeof(V3)+tris*sizeof(Tri),limits.bytes));
- attributes(sv,{"enable_displacement","dicing_camera","resumable_output","checkpoint_active","checkpoint_interval","checkpoint_bg_write","resume_render","exr_header_attributes","camera","layer","image_width","image_height","pixel_samples","sampling_mode","min_adaptive_samples","max_adaptive_samples","target_adaptive_error","frame","lock_frame_noise","pixel_filter","pixel_filter_width","bsdf_samples","light_samples","max_depth","max_diffuse_depth","enable_dof","enable_motion_blur","sample_clamping_value","shadow_terminator_fix","two_stage_output","russian_roulette_threshold","lights_visible_in_camera","light_sampling_mode","light_sampling_quality","max_glossy_depth","max_mirror_depth","sample_clamping_depth","scene_scale",
+ attributes(sv,{"enable_shadowing","enable_displacement","dicing_camera","resumable_output","checkpoint_active","checkpoint_interval","checkpoint_bg_write","resume_render","exr_header_attributes","camera","layer","image_width","image_height","pixel_samples","sampling_mode","min_adaptive_samples","max_adaptive_samples","target_adaptive_error","frame","lock_frame_noise","pixel_filter","pixel_filter_width","bsdf_samples","light_samples","max_depth","max_diffuse_depth","enable_dof","enable_motion_blur","sample_clamping_value","shadow_terminator_fix","two_stage_output","russian_roulette_threshold","lights_visible_in_camera","light_sampling_mode","light_sampling_quality","max_glossy_depth","max_mirror_depth","sample_clamping_depth","scene_scale",
   "max_hair_depth","max_presence_depth","presence_threshold","presence_quality","enable_presence_shadows","roughness_clamping_factor","transparency_threshold","bssrdf_samples","max_subsurface_per_path",
   "enable_subsurface_scattering","max_volume_depth","volume_quality","volume_shadow_quality","volume_illumination_samples",
   "volume_opacity_threshold","volume_overlap_mode","volume_attenuation_factor","volume_contribution_factor","volume_phase_attenuation_factor",
   // What changes only MoonRay's scheduling or its texture cache's size, and motion blur's steps and frame rate.
   "progressive_tile_order","checkpoint_tile_order","batch_tile_order","texture_cache_size","fps","motion_steps","max_geometry_resolution",
+  // Its switch too: MoonRay's own geometry reads neither (SceneVariables: "Geometry procedurals should respect this
+  // limit"; RenderContext only reloads the geometry when they change), and the kit applies the cap itself to the meshes'
+  // resolutions it writes (rdla.py, resolution_cap), so XPU2 is handed the same capped meshes as MoonRay is.
+  "enable_max_geometry_resolution",
+  // Volume indirect samples (MoonRay's integrateVolumeScatteringIndirect): read only where a ray marches a volume, so a
+  // scene without volumes renders the same whatever it says (checked once the volumes are known, below).
+  "volume_indirect_samples",
   // The windows (rezed: the resolution divisor), the pixels rendered and the texture blur (the path tracer's camera).
   "res","aperture_window","region_window","sub_viewport","debug_pixel","texture_blur",
   // What only deep outputs read (aov_plan.h reads them for deep output).
@@ -3149,6 +3301,7 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   need(glossy>=0&&glossy<=16&&mirror>=0&&mirror<=16&&hair>=0&&hair<=16&&presenceDepth>=0&&presenceDepth<=64,"Bounce budget");
   {const float threshold=get<rdl::Float>(sv,"presence_threshold"),quality=get<rdl::Float>(sv,"presence_quality");
    need(std::isfinite(threshold)&&std::isfinite(quality),"Invalid presence settings");plan->presenceThreshold=threshold;plan->presenceQuality=quality;}
+ plan->shadows=get<rdl::Bool>(sv,"enable_shadowing");
   plan->maxGlossyDepth=unsigned(glossy);plan->maxMirrorDepth=unsigned(mirror);plan->maxHairDepth=unsigned(hair);plan->maxPresenceDepth=unsigned(presenceDepth);
   int stf=get<rdl::Int>(sv,"shadow_terminator_fix");need(stf>=0&&stf<=4,"Invalid shadow terminator fix");plan->shadowTerminatorFix=unsigned(stf);
   float roughnessClamping=get<rdl::Float>(sv,"roughness_clamping_factor"),transparency=get<rdl::Float>(sv,"transparency_threshold");
@@ -3162,12 +3315,16 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   if(bssrdf>4){std::printf("MoonRay XPU2: Subsurface Samples %d: XPU2 takes 4 x 4 at a hit (raise Pixel Samples for less noise)%c",bssrdf,char(10));bssrdf=4;}
   plan->bssrdfSamples=unsigned(std::max(2,bssrdf*bssrdf));plan->maxSubsurfacePerPath=unsigned(maxSss);
   plan->enableSss=get<rdl::Bool>(sv,"enable_subsurface_scattering")?1u:0u;
+  plan->mirrorOutsideTotal=modoSourceOverride("MOONRAY_MODO_MIRROR_OUTSIDE_TOTAL")?1u:0u;
+  plan->wireframePresence=modoSourceOverride("MOONRAY_MODO_WIREFRAME_PRESENCE")?1u:0u;
   // The volume settings (RenderContext's integrator parameters): the transmittance threshold from the opacity one, the
   // factors clamped to [0, 1]. Volume quality only steps heterogeneous volumes (none are admitted).
   int maxVolumeDepth=get<rdl::Int>(sv,"max_volume_depth"),illumination=get<rdl::Int>(sv,"volume_illumination_samples"),overlap=get<rdl::Int>(sv,"volume_overlap_mode");
   need(maxVolumeDepth>=0&&maxVolumeDepth<=16&&illumination>=0&&illumination<=64&&overlap>=0&&overlap<=2,"Volume settings budget");
   auto unit=[](float f){return std::isfinite(f)?std::min(std::max(f,0.0f),1.0f):0.0f;};
   plan->maxVolumeDepth=unsigned(maxVolumeDepth);plan->volumeIlluminationSamples=unsigned(illumination);plan->volumeOverlapMode=unsigned(overlap);
+  // volume_indirect_samples: each scattering in a volume starts that many paths (MoonRay's integrateVolumeScatteringIndirect).
+  {const int indirect=get<rdl::Int>(sv,"volume_indirect_samples");need(indirect<=64,"Volume settings budget");plan->volumeIndirectSamples=unsigned(std::max(indirect,0));}
   plan->volumeTransmittanceThreshold=unit(1.0f-get<rdl::Float>(sv,"volume_opacity_threshold"));
   plan->volumeAttenuationFactor=unit(get<rdl::Float>(sv,"volume_attenuation_factor"));
   plan->volumeContributionFactor=unit(get<rdl::Float>(sv,"volume_contribution_factor"));
@@ -3336,7 +3493,9 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   if(paths&&o.isA<rdl::Displacement>())continue;
   if(cls=="UsdPreviewSurface"&&paths){
    // The whole material (shade_material.h); maps on its diffuse and emissive colours.
-   attributes(o,{"diffuseColor","emissiveColor","useSpecularWorkflow","specularColor","metallic","roughness","clearcoat","clearcoatRoughness","opacity","opacityThreshold","ior","normal","displacement","occlusion"},{"diffuseColor","emissiveColor","specularColor","metallic","roughness","clearcoat","clearcoatRoughness","opacity","ior","normal"});
+   attributes(o,{"diffuseColor","emissiveColor","useSpecularWorkflow","specularColor","metallic","roughness","clearcoat","clearcoatRoughness","opacity","opacityThreshold","ior","normal","displacement","occlusion",
+                 "modo_shadow_catcher","modo_shadow_strength","modo_shadow_matte"},  // the shadow catcher: read with the material records below
+              {"diffuseColor","emissiveColor","specularColor","metallic","roughness","clearcoat","clearcoatRoughness","opacity","ior","normal"});
    shade::UsdPreviewSurfaceParams q{};
    auto c3=[&](const char* n){auto c=get<rdl::Rgb>(o,n);V3 v{c.r,c.g,c.b};need(surface::finite(v),o.getName()+": invalid colour");return v;};
    auto f1=[&](const char* n){float f=get<rdl::Float>(o,n);need(std::isfinite(f),o.getName()+": invalid value");return f;};
@@ -3347,8 +3506,7 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
    auto n=get<rdl::Vec3f>(o,"normal");q.normal={n.x,n.y,n.z};need(surface::finite(q.normal),o.getName()+": invalid normal");
    shade::MaterialRecord rec;rec.kind=shade::MatUsdPreviewSurface;rec.offset=unsigned(plan->materialPool.size());rec.count=shade::UsdPreviewSurfaceFloats;
    // MoonRay reads MOONRAY_MODO_USD_SPECULAR (UsdPreviewSurface.cc) from its environment; so does the renderer here.
-   const char* modoSpecular=std::getenv("MOONRAY_MODO_USD_SPECULAR");
-   if(modoSpecular&&modoSpecular[0]==49)rec.flags|=shade::MatModoUsdSpecular;
+   if(modoSourceOverride("MOONRAY_MODO_USD_SPECULAR"))rec.flags|=shade::MatModoUsdSpecular;
    const float* qf=reinterpret_cast<const float*>(&q);plan->materialPool.insert(plan->materialPool.end(),qf,qf+shade::UsdPreviewSurfaceFloats);
    // Its bound attributes and the maps behind them (map_admission.h).
    {MapProgramBuilder program{plan->materialPool,textureContext};std::vector<shade::MapBinding> bindings;using U=shade::UsdPreviewSurfaceParams;
@@ -3419,7 +3577,7 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
    // Paths: every output as MoonRay's output driver reads it (aov_plan.h; the session leaves what XPU2 lacks to MoonRay).
    if(paths){++outputCount;continue;}
    attributes(o,{"file_name","result","channel_format","compression"});int result=get<rdl::Int>(o,"result");need(result==0||result==1,"Unsupported AOV");need(get<rdl::Int>(o,"channel_format")==0,"Only float32 outputs supported");++outputCount;(result?alpha:beauty)=true;
-  }else if(paths&&(cls=="PerspectiveCamera"||cls=="OrthographicCamera")){
+  }else if(paths&&(cls=="PerspectiveCamera"||cls=="OrthographicCamera"||cls=="TiltShiftCamera")){
    // Another camera: a projector, read by the maps that name it (ProjectCameraMap_v2).
   }else if(paths&&(cls=="BaseVolume"||cls=="VdbVolume"||cls=="CutoutVolume")){
    // Admitted with the assignment that binds it (admitVolume, admitMappedVolume, admitVdbVolume).
@@ -3454,15 +3612,17 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
     for(auto* light:ls->asA<rdl::LightSet>()->getLights()){auto it=lightIds.find(light);if(it!=lightIds.end())bits[it->second>>5]|=1u<<(it->second&31);}
     plan->lobeLightSetBits.insert(plan->lobeLightSetBits.end(),bits.begin(),bits.end());}}
   for(size_t k=0;k<plan->lights.size();++k)plan->lights[k].index=unsigned(k);}
- // The kit's MoonRay source switches (MoonRay Source Overrides), read from the environment as MoonRay reads them:
- // every material record carries the shading ones, a DwaToonMaterial's its smooth shadow origins.
- {auto on=[](const char* n){const char* v=std::getenv(n);return v&&v[0]=='1';};
+ // The kit's MoonRay source switches (MoonRay Source Overrides), read from the environment as MoonRay reads them (on
+ // unless 0): every material record carries the shading ones, a DwaToonMaterial's its smooth shadow origins.
+ {auto on=[](const char* n){return modoSourceOverride(n);};
   const unsigned global=(on("MOONRAY_MODO_TOON_TERMINATOR")?unsigned(shade::MatModoToonTerminator):0u)|
-                        (on("MOONRAY_MODO_TRANSMISSION_ROUGHNESS")?unsigned(shade::MatModoTransmissionRoughness):0u);
+                        (on("MOONRAY_MODO_TRANSMISSION_ROUGHNESS")?unsigned(shade::MatModoTransmissionRoughness):0u)|
+                        (on("MOONRAY_MODO_THIN_GLASS_SHADOWS")?unsigned(shade::MatModoThinGlassShadows):0u);
   for(const auto& [name,index]:materialIds){auto& rec=plan->materialRecords[index];rec.flags|=global;
    const auto found=sorted.find(name);
    if(found!=sorted.end()&&found->second->getSceneClass().getName()=="DwaToonMaterial"&&on("MOONRAY_MODO_TOON_TERMINATOR"))rec.flags|=shade::MatModoToonMaterial;}
-  plan->modoSwitches=(on("MOONRAY_MODO_TOON_ALBEDO")?1u:0u)|(on("MOONRAY_MODO_FOG_ALPHA")?2u:0u)|(on("MOONRAY_MODO_CRYPTO_VOLUMES")?4u:0u)|(on("MOONRAY_MODO_CAMERA_LIGHT_LPE")?8u:0u)|(on("MOONRAY_MODO_MIRRORED_MESHES")?16u:0u);}
+  plan->modoSwitches=(on("MOONRAY_MODO_TOON_ALBEDO")?1u:0u)|(on("MOONRAY_MODO_FOG_ALPHA")?2u:0u)|(on("MOONRAY_MODO_CRYPTO_VOLUMES")?4u:0u)|(on("MOONRAY_MODO_CAMERA_LIGHT_LPE")?8u:0u)|(on("MOONRAY_MODO_MIRRORED_MESHES")?16u:0u)|
+                     (on("MOONRAY_MODO_GLASS_ALPHA")?32u:0u);}  // glass in alpha (tools/port_glass_alpha.py)
  // The switches' records: copies of their materials' (a switch's switch first; a material not shaded fails the scene).
  {std::map<const rdl::SceneObject*,int> state;
   std::function<void(const rdl::SceneObject*)> fill=[&](const rdl::SceneObject* s){
@@ -3482,6 +3642,17 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
    const float* f=reinterpret_cast<const float*>(&r);plan->materialPool.insert(plan->materialPool.end(),f,f+shade::SwitchRecordFloats);
    plan->materialRecords[materialIds.at(s->getName())]=rec;st=2;};
   for(auto* s:switches)fill(s);}
+ // The kit's shadow catcher (tools/port_shadow_catcher.py: every Material's modo_shadow_catcher, modo_shadow_strength,
+ // modo_shadow_matte, from the kit's scene library), unless MOONRAY_MODO_SHADOW_CATCHER=0: each material's own (a
+ // switch's too, as MoonRay reads the hit's layer material), its strength clamped as CPP_modoShadowCatcher clamps it.
+ // The integrator acts on it (async_integrator.h).
+ if(modoSourceOverride("MOONRAY_MODO_SHADOW_CATCHER"))
+  for(const auto& [name,index]:materialIds){const auto found=sorted.find(name);
+   if(found==sorted.end()||!aov::attribute<rdl::Bool>(*found->second,"modo_shadow_catcher",false))continue;
+   const float strength=aov::attribute<rdl::Float>(*found->second,"modo_shadow_strength",1.0f);
+   need(std::isfinite(strength),name+": invalid shadow strength");
+   auto& rec=plan->materialRecords[index];rec.modoCatcher=std::min(std::max(strength,0.0f),1.0f);
+   if(aov::attribute<rdl::Bool>(*found->second,"modo_shadow_matte",false))rec.flags|=shade::MatModoCatcherMatte;}
  // The path tracer's caller writes the outputs it asks for: a beauty, an alpha, or both.
  need((paths||sky)&&(paths?outputCount>=1:outputCount==2&&beauty&&alpha),"One environment and beauty/alpha outputs required");
  for(auto* g:meshLightGeometry)setGeometry.erase(g);
@@ -3505,7 +3676,16 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
    oldest->result.wait();}};
  for(auto& pair:sorted){const rdl::SceneObject& g=*pair.second;if(!allGeometry.count(&g))continue;
   if(g.getSceneClass().getName()=="RdlInstancerGeometry")instancerItems(g,sv,plan->motion,items);else items.push_back(RenderItem{&g});}
+ // Meshes kept from the plan before (reused) that were stand-ins there: not made lighter again (below).
+ std::set<const MeshData*> keptStandIns;
+ // The coarse first pass gated on the tessellation cache (coarseCacheGate): a coarse plan's meshes whose full plan's
+ // tessellation came from the cache (kept at full detail, not made lighter), and how many it tessellated coarse.
+ std::set<const MeshData*> fullFromCache;unsigned coarseMade=0;
+ std::map<const rdl::SceneObject*,bool> seeThroughCache;  // seeThroughMaterial by material
  for(const RenderItem& item:items){auto& o=*item.geom;
+  if(limits.cancel&&limits.cancel->load())throw Cancelled{};
+  // A coarse plan's geometry named for full detail (Limits::fullDetail): tessellated as the full plan's, the rest coarse.
+  if(limits.coarse)coarseTessellation()=!(limits.fullDetail&&limits.fullDetail->count(o.getName()));
   auto* geom=o.asA<rdl::Geometry>();
   const auto pieces=[&]{PrepPart t{"geometries' pieces"};return meshPieces(o,*geom,layer);}();need(!pieces.empty(),o.getName()+": no assignment in the layer");
   for(const auto& piece:pieces){const int id=piece.id;need(id>=0,o.getName()+": no assignment in the layer");
@@ -3516,6 +3696,9 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   // A volume shader: the mesh bounds a volume (with or without a surface of its own).
   const rdl::SceneObject* volumeShader=paths?layer.lookupVolumeShader(id):nullptr;
   need((mat&&materialIds.count(mat->getName()))||(volumeShader&&!mat),o.getName()+": missing diffuse material");need(lights,"Missing light set");
+  // Whether its triangles keep their polygons' corners (the wireframe AOV or a polygon map such as WireframeMap reads
+  // them): part of what a kept or cached mesh must match, or a wireframe drew every triangle's diagonal (soak, 2026-12-02).
+  const bool polysWanted=(plan->aovs&&plan->aovs->wireframe)||(mat&&(plan->materialRecords.at(materialIds.at(mat->getName())).flags&shade::MatPolyVertices));
   const auto& ls=lights->getLights();
   if(paths){
    // Its light set as a bitset over the lights, shared with any mesh whose set is the same.
@@ -3587,8 +3770,8 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
    plan->volumes.back().surfaceOpacityThreshold=get<rdl::Float>(*volumeShader,"surface_opacity_threshold");
    // MOONRAY_MODO_CRYPTO_VOLUMES (modoCryptoVolumesBuild): the geometry's IDs from its primitive attributes, the object's
    // from the first deep ID name (modo_object_id without one).
-   {const char* sw=std::getenv("MOONRAY_MODO_CRYPTO_VOLUMES");
-    if(sw&&sw[0]=='1'){
+   {const bool sw=modoSourceOverride("MOONRAY_MODO_CRYPTO_VOLUMES");
+    if(sw){
      const std::string key=plan->aovs&&!plan->aovs->cryptoIdAttribute.empty()?plan->aovs->cryptoIdAttribute:std::string("modo_object_id");
      auto read=[&](const std::string& k,float& value){
       for(auto i=o.getSceneClass().beginAttributes();i!=o.getSceneClass().endAttributes();++i)if((*i)->getName()=="primitive_attributes"){
@@ -3603,7 +3786,11 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   int edgeVertices=0;displace::Shader displacement;
   if(displacementShader&&!polyGeometry){
    need(subdGeometry||get<rdl::Float>(o,"adaptive_error")<=0.0f,o.getName()+": adaptive tessellation is not rendered yet");
-   const float resolution=get<rdl::Float>(o,"mesh_resolution");need(std::isfinite(resolution)&&resolution<=64.0f,o.getName()+": a mesh resolution above 64");
+   const float resolution=get<rdl::Float>(o,"mesh_resolution");need(std::isfinite(resolution)&&(subdGeometry||resolution<=64.0f),o.getName()+": a mesh resolution above 64");
+   // At most 64 for XPU2's own triangles alone (mesh_displacement.h, edgeVertices): a subdivision surface is MoonRay's
+   // own tessellation (tessellateSubdivision, below) at any resolution, its size told before it tessellates. Refused for
+   // it too, a scene whose instanced sea is diced for its nearest placement (the kit's rdla.instanced_resolution, up to
+   // 256) went whole to MoonRay XPU.
    edgeVertices=std::max(0,std::max(1,int(resolution))-1);
    displacement=admitDisplacement(*displacementShader,plan->materialPool,textureContext);
    // MoonRay tessellates a displaced mesh into quads: polygon maps would read four polyvertices.
@@ -3613,14 +3800,15 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   // space for every instance of it, placed by each instance's transform as MoonRay's instances are (its hits through
   // IntersectionInit's transforms), with the instance's attributes its own. Baked into a mesh of its own as before: an
   // instance that moves, bounds a volume, is single-sided, is the bake camera's mesh, or whose triangles XPU2 displaces.
-  const std::string sharedKey=o.getName()+piece.suffix;
+  // Instances share it only with those whose materials want the same polygon corners (polysWanted).
+  const std::string sharedKey=o.getName()+piece.suffix+(polysWanted&&paths?"|polyvertices":"");
   const bool shareInstance=paths&&item.instancer&&!item.moves&&o.getSceneClass().getName()=="RdlMeshGeometry"&&volumeIndex<0&&mat&&
    !meshHasMotion(o)&&&o!=bakeGeometry&&get<rdl::Int>(o,"side_type")!=1&&!(displacementShader&&!subdGeometry&&!polyGeometry)&&sharedInstances();
   const long long lookupBegan=nowNs();
   auto sig=signature(o,frame);std::shared_ptr<const MeshData> data;bool reusedData=false,sharedHit=false;launched.reset();
   // On a worker (TessellationJob): a still, single-part mesh of its own, no volume's bound nor the bake camera's.
   const bool onWorker=paths&&!item.instancer&&!item.moves&&!meshHasMotion(o)&&pieces.size()==1&&volumeIndex<0&&&o!=bakeGeometry&&
-   o.getSceneClass().getName()=="RdlMeshGeometry"&&tessellationJobs()>1;
+   o.getSceneClass().getName()=="RdlMeshGeometry"&&tessellationJobs()>1&&!limits.fullDetail;
   if(shareInstance){auto it=sharedMeshes.find(sharedKey);if(it!=sharedMeshes.end()){data=it->second;sharedHit=true;}}
   // Adaptive tessellation (a subdivision surface, or a displaced polygon mesh MoonRay's PolyMesh tessellates) follows the
   // dicing camera: the render camera's move tessellates it again. A dicing camera of its own (the scene's, or the mesh's;
@@ -3649,7 +3837,7 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   // a car's four tyres were made again for any edit of anything (3.3 s), and every instance's geometry after them.
   if(!data&&previous&&previous->domain==domain&&(!item.instancer||shareInstance)&&o.getSceneClass().getName()!="ModoFurGeometry"&&(!objectDisplaced||!displacementKey.empty())&&&o!=bakeGeometry&&
    !(adaptiveMesh&&!dicingCamera))for(auto& old:previous->meshes)if(old.data->name==meshName&&old.data->signature==sig&&(!shareInstance||old.data->instanced)&&old.data->displacementKey==displacementKey&&
-   !old.data->coarse&&old.data->polyVertices.empty()==!(plan->aovs&&plan->aovs->wireframe)&&((o.getSceneClass().getName()!="RdlMeshGeometry"&&o.getSceneClass().getName()!="RdlCurveGeometry"&&!isPoints(o.getSceneClass().getName()))||!meshHasMotion(o)||previous->motion==plan->motion)){data=old.data;++plan->reusedMeshes;reusedData=true;break;}
+   (!old.data->coarse||coarseTessellation())&&old.data->polyVertices.empty()==!(polysWanted&&paths)&&((o.getSceneClass().getName()!="RdlMeshGeometry"&&o.getSceneClass().getName()!="RdlCurveGeometry"&&!isPoints(o.getSceneClass().getName()))||!meshHasMotion(o)||previous->motion==plan->motion)){data=old.data;++plan->reusedMeshes;reusedData=true;break;}
   // A plain mesh whose node_xform alone changed since it was made (MeshData::shape): its data taken over, placed anew as
   // an instance from where it was made to where it is (below, once its plan entry is made). A car turned whole, then a
   // mesh edited, made every mesh again (2.2 s).
@@ -3657,8 +3845,8 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   if(!data&&previous&&previous->domain==domain&&paths&&!item.instancer&&!objectDisplaced&&!volumeShader&&&o!=bakeGeometry&&
      o.getSceneClass().getName()=="RdlMeshGeometry"&&!get<rdl::Bool>(o,"is_subd")&&!meshHasMotion(o)){
    const auto shape=shapeSignature(o,frame);
-   for(auto& old:previous->meshes)if(old.data->placeable&&old.data->name==meshName&&old.data->shape==shape&&old.data->steps.empty()&&!old.data->coarse&&
-    old.data->displacementKey==displacementKey&&old.data->polyVertices.empty()==!(plan->aovs&&plan->aovs->wireframe)){
+   for(auto& old:previous->meshes)if(old.data->placeable&&old.data->name==meshName&&old.data->shape==shape&&old.data->steps.empty()&&(!old.data->coarse||coarseTessellation())&&
+    old.data->displacementKey==displacementKey&&old.data->polyVertices.empty()==!(polysWanted&&paths)){
     data=old.data;++plan->reusedMeshes;reusedData=true;placedAnew=true;
     for(int i=0;i<4;++i)for(int j=0;j<4;++j)placedFrom[i][j]=old.data->placedBy[4*i+j];break;}}
   prepLaps().add("meshes' signatures and lookups",double(nowNs()-lookupBegan)*1e-9);
@@ -3684,11 +3872,42 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   // session, the scene opened again). Not one that moves, an instance with data of its own, the bake camera's mesh, a
   // volume's bound or one with a dicing camera of its own.
   std::string cacheKey;bool cacheHit=false;
-  if(!data&&paths&&geometryCacheOn()&&!coarseTessellation()&&objectDisplaced&&(subdGeometry||polyGeometry)&&o.getSceneClass().getName()=="RdlMeshGeometry"&&
+  // A subdivision surface without displacement too (MoonRay's subdivision, the same tessellation as a displaced one's),
+  // keyed apart and by its piece: 9Spheres' undisplaced spheres were tessellated again at every session's start (2.1 s
+  // of its 9.7), only its displaced mesh kept (2026-11-21).
+  const bool subdivisionOnly=!objectDisplaced&&subdGeometry;
+  // XPU2_SESSION_GEOMETRY_CACHE_SAY=1: each mesh's way past the cache, and why (an investigation).
+  {static const bool say=[]{const char* v=std::getenv("XPU2_SESSION_GEOMETRY_CACHE_SAY");return v&&v[0]=='1';}();
+   if(say&&!data)std::printf("MoonRay XPU2: geometry cache: %s%s: displaced %d subdivision %d poly %d paths %d coarse %d instancer %d shared %d moves %d motion %d volume %d dicing %d adaptive %g%c",
+                            o.getName().c_str(),piece.suffix.c_str(),int(objectDisplaced),int(subdGeometry),int(polyGeometry),int(bool(paths)),int(coarseTessellation()),
+                            int(item.instancer!=nullptr),int(shareInstance),int(bool(item.moves)),int(meshHasMotion(o)),int(volumeIndex>=0),
+                            int(get<rdl::SceneObject*>(sv,"dicing_camera")||get<rdl::SceneObject*>(o,"dicing_camera")),double(get<rdl::Float>(o,"adaptive_error")),char(10));}
+  if(!data&&paths&&geometryCacheOn()&&(!coarseTessellation()||coarseCacheGate())&&((objectDisplaced&&(subdGeometry||polyGeometry))||subdivisionOnly)&&
+     o.getSceneClass().getName()=="RdlMeshGeometry"&&
      (!item.instancer||shareInstance)&&!item.moves&&!meshHasMotion(o)&&&o!=bakeGeometry&&volumeIndex<0&&
-     !get<rdl::SceneObject*>(sv,"dicing_camera")&&!get<rdl::SceneObject*>(o,"dicing_camera")){
-   cacheKey=geometryKey(o,sig,displacementKey,*plan,shareInstance,sv);
+     // A dicing camera too: it shapes only adaptive tessellation, and an adaptive mesh's key holds its frustums
+     // (geometryKey). Modo's preview names one wherever the scene's displacement tessellation is fixed, and no
+     // subdivision surface or displaced mesh of such a scene had been kept (9Spheres, 2026-11-21).
+     true){
+   cacheKey=geometryKey(o,sig,subdivisionOnly?"subdivision|"+piece.suffix+(polysWanted?"|polyvertices":""):displacementKey,*plan,shareInstance,sv);
    if(auto m=loadGeometry(cacheKey)){m->name=meshName;m->signature=sig;m->displacementKey=displacementKey;if(shareInstance)m->instanced=true;
+    data=std::move(m);cacheHit=true;++plan->preparedMeshes;
+    // A coarse plan's mesh the cache holds at full detail: read as the full plan reads it, sooner than a coarse one is made.
+    if(coarseTessellation())fullFromCache.insert(data.get());}
+   // Not there: a coarse plan tessellates it coarse, which is not the full plan's to keep.
+   else if(coarseTessellation())cacheKey.clear();}
+  // A plain mesh (its own, or a shared instance's reference; still, not displaced, not a subdivision surface) kept too,
+  // by the same key with its part: made, a tester's car's 334 took 3 s of every session's start (its positions are its
+  // own placed into world space, nothing of the camera's); taken from the cache, as long as reading them. Placed as
+  // making it places it (MeshData::placeable), for a later move to place it anew.
+  else if(!data&&paths&&spatial&&geometryCacheOn()&&(!coarseTessellation()||coarseCacheGate())&&!objectDisplaced&&!subdGeometry&&!polyGeometry&&
+          o.getSceneClass().getName()=="RdlMeshGeometry"&&!get<rdl::Bool>(o,"is_subd")&&(!item.instancer||shareInstance)&&!item.moves&&
+          !meshHasMotion(o)&&&o!=bakeGeometry&&volumeIndex<0&&!volumeShader){
+   cacheKey=geometryKey(o,sig,"plain|"+piece.suffix+(polysWanted?"|polyvertices":""),*plan,shareInstance,sv);
+   if(auto m=loadGeometry(cacheKey)){m->name=meshName;m->signature=sig;m->displacementKey.clear();
+    if(shareInstance)m->instanced=true;
+    else{const auto transform=affine(o);m->placeable=true;m->shape=shapeSignature(o,frame);
+     for(int i=0;i<4;++i)for(int j=0;j<4;++j)m->placedBy[4*i+j]=transform[i][j];}
     data=std::move(m);cacheHit=true;++plan->preparedMeshes;}}
   // All geometry attribute/binding identities match before validation is reused.
   // Material/light assignments are checked above for EVERY epoch.
@@ -4037,12 +4256,15 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   if(!sharedHit)plan->bytes+=data->positions.size()*sizeof(V3)+data->triangles.size()*sizeof(Tri)+data->curvePoints.size()*sizeof(float)+data->curveSpans.size()*sizeof(unsigned);
   // Over the budget already: said now, not after the rest of the scene is prepared.
   // Tessellated for the coarse first pass: marked, so that no later plan takes it over.
-  if(coarseTessellation()&&data&&!reusedData&&(subdGeometry||polyGeometry))const_cast<MeshData&>(*data).coarse=true;
+  if(coarseTessellation()&&data&&!reusedData&&!cacheHit&&(subdGeometry||polyGeometry)){const_cast<MeshData&>(*data).coarse=true;++coarseMade;}
   need(plan->bytes<=limits.bytes,geometryBudgetText(plan->bytes,limits.bytes));plan->meshes.push_back({data,mat?materialIds.at(mat->getName()):~0u,volumeIndex,
    paths?(geometryVisibility(o)&(item.instancer?geometryVisibility(*item.instancer):0xffu)):0xffu,
    paths&&volumeIndex<0&&get<rdl::Int>(o,"side_type")==1,
    plan->aovs?plan->aovs->geomLabel(aov::attribute<rdl::String>(o,"label","")):-1});
   plan->meshes.back().families=indexedFamilies(o,frame,familyCache)|(mat?indexedFamilies(*mat,frame,familyCache):0);
+  plan->meshes.back().geometry=o.getName();if(reusedData&&data->coarse)keptStandIns.insert(data.get());
+  if(paths&&mat){auto known=seeThroughCache.find(mat);if(known==seeThroughCache.end())known=seeThroughCache.emplace(mat,seeThroughMaterial(*mat)).first;
+   plan->meshes.back().seeThrough=known->second;}
   if(!item.instancer)plan->meshes.back().owner=o.getName();
   else if(shareInstance){plan->meshes.back().owner=item.instancer->getName();plan->meshes.back().ownerInstancer=true;
    plan->meshes.back().ownerIndex=item.instance;}
@@ -4176,13 +4398,24 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
    plan->meshFilterTable[mi]=it->second;}
  }
  need(plan->bytes<=limits.bytes,geometryBudgetText(plan->bytes,limits.bytes));
+ // Volume indirect samples with volumes in the scene: MoonRay's integrateVolumeScatteringIndirect (async_integrator.h
+ // volumeScatterIndirect), on the CPU lane and on the GPU. XPU2_SESSION_VOLUME_INDIRECT=0: refused, as before.
+ {static const bool indirectOn=[]{const char* v=std::getenv("XPU2_SESSION_VOLUME_INDIRECT");return !(v&&v[0]=='0');}();
+  need(indirectOn||plan->volumes.empty()||get<rdl::Int>(sv,"volume_indirect_samples")<=0,
+       "__SceneVariables__ / volume_indirect_samples: nondefault setting unsupported with volumes in the scene");}
  if(paths)routeMeshes(*plan,limits.gpuBytes);
  // The coarse first pass: dense meshes simplified (coarse_geometry.h), and how many of its meshes are lighter than the full
  // plan's (the session renders a coarse pass only where some are).
- if(limits.coarse){const float angle=pixelAngle(plan->camera,plan->width,plan->height);
+ // Every mesh the coarse pass would have tessellated coarse came from the cache at full detail (none made coarse): the
+ // plan is the full plan, nothing made lighter, and the session renders no coarse pass (coarsened 0). With a warm cache
+ // the coarse pass made "everything at full detail" later than the full plan alone did.
+ const bool cachedWhole=limits.coarse&&!limits.fullDetail&&coarseCacheGate()&&coarseMade==0&&!fullFromCache.empty();
+ if(cachedWhole)std::printf("MoonRay XPU2: coarse first pass left out: the tessellation cache holds its %zu meshes at full detail\n",fullFromCache.size());
+ if(limits.coarse&&!cachedWhole){const float angle=pixelAngle(plan->camera,plan->width,plan->height);
   const V3 eye=surface::transformPoint(plan->camera.cameraToRender,plan->camera.focalPoint);
   std::map<const MeshData*,std::shared_ptr<const MeshData>> lighter;
-  for(auto& mesh:plan->meshes){if(!mesh.data)continue;auto it=lighter.find(mesh.data.get());
+  for(auto& mesh:plan->meshes){if(!mesh.data||keptStandIns.count(mesh.data.get())||fullFromCache.count(mesh.data.get())||(limits.fullDetail&&limits.fullDetail->count(mesh.geometry)))continue;
+   auto it=lighter.find(mesh.data.get());
    if(it==lighter.end())it=lighter.emplace(mesh.data.get(),coarseMesh(*mesh.data,eye,angle)).first;
    if(it->second)mesh.data=it->second;}
   for(const auto& mesh:plan->meshes)if(mesh.data&&mesh.data->coarse)++plan->coarsened;}

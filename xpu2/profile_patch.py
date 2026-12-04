@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Guarded instrumentation of a frozen diagnostic; default builds stay unchanged."""
 def replace(text, old, new, count=1):
     if text.count(old)!=count:

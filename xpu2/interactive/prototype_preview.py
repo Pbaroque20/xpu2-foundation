@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Standalone private preview for frozen scene packages. Never installs a Modo kit."""
 import argparse,array,json,math,threading
 from pathlib import Path

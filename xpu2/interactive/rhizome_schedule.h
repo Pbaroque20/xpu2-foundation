@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhizome's scheduling (RHIZOME.md, 3-4): the master's plan of a frame (tiers of nodes by rate, the important cells to the
 // fast tier and the rest to the slow tier, each node's cells kept together along a Morton curve, chunk sizes by
 // distance), its ledger (which chunks came back, from whom; what a lost node held, given to the nearest), and a

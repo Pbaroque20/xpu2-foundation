@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private second shader screen: share immutable Sobol direction data."""
 import json,shutil,time,subprocess,statistics,traceback
 from pathlib import Path

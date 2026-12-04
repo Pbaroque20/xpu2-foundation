@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Restricted untextured EnvLight intersection/evaluation and contribution.
 // Adapted from MoonRay EnvLight.ispc, Light.isph, PathIntegratorUtil.ispc;
 // DreamWorks Animation LLC, Apache-2.0. No filters, portals, motion or shadows.

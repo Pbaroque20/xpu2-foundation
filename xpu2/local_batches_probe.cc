@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Isolated local chunk claiming and bulk CUDA stage. No film or path migration.
 #define main xpu2_alternating_main
 #include "alternating_workers_probe.cc"

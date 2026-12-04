@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Reference-only empirical rounding guardband. Does not change renderer or native image gates."""
 import array,json,traceback
 from pathlib import Path

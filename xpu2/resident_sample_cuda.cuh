@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The host and this kernel use resident_wire.h, concatenated by the PTX compiler.
 extern "C" __global__ void lambert_sample_resident_vector(const unsigned char* input,const U*,
  unsigned char* output,U* results,const float* resident,const float*,U count){

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Camera test scenes: make_camera_scenes.py <folder>. The mirror-key scene (beauty1) seen through each MoonRay camera
 type and lens setting, with beauty, alpha and depth in one file; plus a ring-shaped bokeh image (PFM)."""
 import re

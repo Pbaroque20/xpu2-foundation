@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Visibility test scenes: make_vis_scenes.py <folder> <pixel samples>."""
 import sys
 from pathlib import Path

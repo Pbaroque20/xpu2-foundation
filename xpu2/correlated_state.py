@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Strict same-call ISPC sampler/Lambert capture, without native continuation claims."""
 import math
 import struct

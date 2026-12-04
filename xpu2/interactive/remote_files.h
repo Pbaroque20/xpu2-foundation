@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Files read without being on this machine's disk whole: their bytes come in blocks from a source, each block fetched
 // the first time a read touches it and kept (Rhizome, RHIZOME.md plan 16: a node's textures from the swarm's memory as it
 // renders, in place of a copy of each). Registered by path; OpenImageIO reads them through an IOProxy, so the tiles a

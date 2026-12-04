@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 #include "texture_dependencies.h"
 #include <iostream>
 using namespace xpu2;

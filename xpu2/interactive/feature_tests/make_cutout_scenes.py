@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Volume cutouts (holdouts): make_cutout_scenes.py <folder>. The emissive scenes' sphere volume over a floor beside a
 ball, as a CutoutVolume of a scattering BaseVolume (with a ramp it then ignores), in front of the ball and over the sky,
 beside an ordinary volume (SUM, MAX, RND), and a cutout of no volume."""

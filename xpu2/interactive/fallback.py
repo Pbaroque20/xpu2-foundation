@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Polling Windows MoonRay fallback; no Modo API or display transforms.
 Hash verification and decoding run on service workers, not inside poll().
 This is batch/reference fallback, not Arras progressive integration.

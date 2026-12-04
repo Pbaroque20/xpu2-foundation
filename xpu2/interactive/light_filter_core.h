@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // MoonRay's light filters for the path tracer, shared by the CPU and CUDA lanes: intensity, decay, colour ramp, rod,
 // barn door, cookie (a map shader's) and cookie v2 (a texture's), and combine (pbr/lightfilter/*.ispc, the vector
 // mode's). A light's filter list (Scene::buildLightFilterTables: the light's light_filters, those of the assignment's

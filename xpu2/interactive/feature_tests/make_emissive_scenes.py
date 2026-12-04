@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Emissive volumes: make_emissive_scenes.py <folder>. A glowing BaseVolume in a closed sphere mesh over a floor beside a
 diffuse ball (lit by it), thin and thick, and two overlapping glows (SUM)."""
 import math

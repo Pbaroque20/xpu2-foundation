@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Bounded lobe lookahead and shared-input CUDA uploads, copied native source only."""
 from pathlib import Path
 from . import native_batch as batch

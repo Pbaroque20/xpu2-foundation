@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Targeted final controller checks after qualification/log-lifecycle fixes."""
 import argparse,array,json,time
 from pathlib import Path

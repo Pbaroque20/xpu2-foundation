@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
     // Diagnostic only: preserve the native answer while measuring a live CUDA replacement.
     varying Color answer = LambertBsdfLobe_eval(lobe, slice, wi, &pdf);
     uniform float input[8*24];

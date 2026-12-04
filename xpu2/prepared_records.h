@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Immutable CPU shading records shared by bounded queued sample packets.
 #pragma once
 #include <array>

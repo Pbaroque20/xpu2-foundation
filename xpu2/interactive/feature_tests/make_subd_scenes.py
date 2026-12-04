@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Subdivision surface test scenes: make_subd_scenes.py <folder>. Subdivided cubes and an open grid under a rect light,
 with face-varying UVs, creases, corners, parts, reversed normals, uniform and camera-adaptive tessellation, both
 schemes and every boundary mode, and a textured checker to show the UVs and their derivatives."""

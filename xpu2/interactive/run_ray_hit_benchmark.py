@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private corrected-intersection comparison. Gates are fixed before rendering."""
 import json,time,traceback
 from pathlib import Path

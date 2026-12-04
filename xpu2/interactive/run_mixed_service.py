@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private background CPU/OptiX service and explicit canonical fallback handoff."""
 import argparse,array,json,subprocess,time
 from pathlib import Path

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Region-priority blueprint for XPU2; not a native adaptive estimator.
 
 Build immutable priorities from a completed sample checkpoint. Every active tile

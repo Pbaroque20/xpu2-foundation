@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Curves under motion blur: make_curve_motion_scenes.py <folder>. A patch of strands (linear, Bezier and B-spline;
 flat and round) on a floor, moving by a second vertex list, by velocities, by accelerations (curved, several time
 steps) and by a moving, scaling node transform; and a static case with a second vertex list given."""

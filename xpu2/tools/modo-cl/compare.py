@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """compare.py <scene name> <width> <height> [--samples N] [--moonray] [--xpu2 <session N>] [--mode 0|1|2]: one of the
 exported scenes (scenes/<name>/<name>.rdla) at a smaller size and uniform samples (pixel_samples N, 8 = 64 a pixel),
 rendered by the installed kit's MoonRay (vector mode) as the reference and by an XPU2 session through the harness

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private end-to-end native preview, automatic fallback and recovery checks."""
 import argparse,array,json,math,struct,time
 from io import BytesIO

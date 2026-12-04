@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private Windows host-only ImageMap subset. No GPU level-0 copy or hardware filtering.
 #pragma once
 #ifndef NOMINMAX
@@ -49,8 +51,8 @@ inline void admittedPath(const std::filesystem::path& path,const std::filesystem
  need(!rel.empty()&&!rel.is_absolute()&&*rel.begin()!="..","Texture outside frozen asset root");
 }
 // MOONRAY_MODO_OPAQUE_ALPHA (BasicTexture, UdimTexture): a missing channel is filled with one (opaque), else with
-// OpenImageIO's fill, zero. Read once, as MoonRay reads it.
-inline bool modoOpaqueAlpha(){static const bool on=[]{const char* v=std::getenv("MOONRAY_MODO_OPAQUE_ALPHA");return v&&v[0]=='1';}();return on;}
+// OpenImageIO's fill, zero. Read once, as MoonRay reads it: on unless the variable is 0 (unset, as the kit's preference).
+inline bool modoOpaqueAlpha(){static const bool on=[]{const char* v=std::getenv("MOONRAY_MODO_OPAQUE_ALPHA");return !v||v[0]!='0';}();return on;}
 // A texel as MoonRay's TextureSampler looks up four channels (gray_to_rgb): a grey image's channel in red, green and
 // blue, a grey and alpha image's (alpha channel 1) grey in all three and its alpha fourth, and any channel the file
 // lacks the fill.
@@ -580,14 +582,14 @@ inline TextureReport reportTextures(const std::vector<std::shared_ptr<File>>& fi
 }
 struct Binding {
  std::shared_ptr<File> file;float sx=1,sy=1,ox=0,oy=0,mipBias=0;bool wrap=true,gamma=false;
- tex::Binding descriptor(bool realtime=false)const{return {file->pyramid?&file->pyramid->view(realtime):nullptr,sx,sy,ox,oy,mipBias,wrap?1u:0u,gamma&&file->eightBit?1u:0u};}
+ tex::Binding descriptor(bool realtime=false)const{return {file->pyramid?&file->pyramid->view(realtime):nullptr,sx,sy,ox,oy,mipBias,wrap?1u:0u,gamma&&file->eightBit?tex::eightBitGamma():0u};}
  surface::V3 lookup(float u,float v,float dudx,float dvdx,float dudy,float dvdy)const{
   OIIO::TextureOpt options;options.anisotropic=4;options.mipmode=OIIO::TextureOpt::MipModeAniso;options.interpmode=OIIO::TextureOpt::InterpBilinear;
   options.swrap=options.twrap=wrap?OIIO::TextureOpt::WrapPeriodic:OIIO::TextureOpt::WrapClamp;
   float out[4];float bias=1+mipBias;
   // ImageMap's primary-hit derivative scaling and T flip, including its cross-axis convention.
   need(file->system->texture(file->name,options,sx*u+ox,1-(sy*v+oy),dudx*sx*bias,-dvdx*sx*bias,dudy*sy*bias,-dvdy*sy*bias,4,out),"Texture lookup failed; invalidate whole epoch");
-  surface::V3 c{out[0],out[1],out[2]};if(gamma&&file->eightBit){c={powf(std::max(c.x,0.f),2.2f),powf(std::max(c.y,0.f),2.2f),powf(std::max(c.z,0.f),2.2f)};}
+  surface::V3 c{out[0],out[1],out[2]};if(gamma&&file->eightBit){const unsigned g=tex::eightBitGamma();c={tex::eightBitLinear(c.x,g),tex::eightBitLinear(c.y,g),tex::eightBitLinear(c.z,g)};}
   need(surface::finite(c)&&c.x>=0&&c.y>=0&&c.z>=0,"Invalid texture radiance");return c;
  }
 };

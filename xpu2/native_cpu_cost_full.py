@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Measure the full all-lobe BSDF/MIS light contribution instead of its inner lobe."""
 from .native_cpu_cost import patch as base_patch
 from .native_exclusive_profile import body

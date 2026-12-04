@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // scene_rdl2 Transcendental.ispc, DreamWorks Animation LLC, Apache-2.0.
 __device__ float nativeAcos(float x){
  const float c0=1.5707963039207744f,c1=-0.2145986966117427f,c2=0.08897731218991513f,c3=-0.05016418844436275f;

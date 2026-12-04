@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // One live kernel: AVX-compatible Lambert sampling, exact audit, contribution.
 extern "C" __global__ void film_fused(const float* input,float* output,unsigned count){
  unsigned id=blockIdx.x*blockDim.x+threadIdx.x;if(id>=count)return;

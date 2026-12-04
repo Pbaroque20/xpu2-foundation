@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Exclusive CPU/GPU claims for direct-light work grouped by tile preference.
 
 Patches the frozen grouped-light runtime. This is not a full GPU integrator.

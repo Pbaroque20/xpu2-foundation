@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Pinned-transfer evidence gates include completed reads and balanced lifetime."""
 from xpu2.fused_film_evidence import validate_fused
 

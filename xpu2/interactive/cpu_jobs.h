@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Same admitted planar estimator as cpu_lane.h, in bounded complete-pixel jobs.
 #pragma once
 #include "cpu_lane.h"
@@ -13,16 +15,21 @@ inline Config config(const cpu::PlanView& p){auto e=p->source->routing->epoch;Co
  if(p->paths){c.paths=1;if(p->sampling&2)c.sampling|=4|8;c.lightCount=U32(p->lights.size());for(const auto& l:p->lights)c.visibleLights+=l.visibleInCamera?1u:0u;c.lightTree=p->lightTree.empty()?0u:1u;c.presenceThreshold=p->presenceThreshold;c.presenceQuality=p->presenceQuality;c.lightTreeThreshold=p->lightSamplingQuality;c.bsdfSamples=p->bsdfSamples;c.lightSamples=p->lightSamples;c.maxDepth=p->maxDepth;c.maxDiffuseDepth=p->maxDiffuseDepth;c.clampDepth=p->clampDepth;c.rrThreshold=p->rrThreshold;c.clampValue=p->clampValue;
   c.maxGlossyDepth=p->maxGlossyDepth;c.maxMirrorDepth=p->maxMirrorDepth;c.maxHairDepth=p->maxHairDepth;c.maxPresenceDepth=p->maxPresenceDepth;
   c.shadowTerminatorFix=p->shadowTerminatorFix;c.roughnessClamping=p->roughnessClamping;c.transparencyThreshold=p->transparencyThreshold;
-  c.bssrdfSamples=p->bssrdfSamples;c.maxSubsurfacePerPath=p->maxSubsurfacePerPath;c.enableSss=p->enableSss;
+  c.bssrdfSamples=p->bssrdfSamples;c.maxSubsurfacePerPath=p->maxSubsurfacePerPath;c.enableSss=p->enableSss;c.mirrorOutsideTotal=p->mirrorOutsideTotal;c.wireframePresence=p->wireframePresence;
   for(int i=0;i<12;++i)c.worldToRender[i]=p->worldToRender[i];
-  c.volumeCount=U32(p->volumes.size());c.maxVolumeDepth=p->maxVolumeDepth;c.volumeIlluminationSamples=p->volumeIlluminationSamples;
+  c.volumeCount=U32(p->volumes.size());c.maxVolumeDepth=p->maxVolumeDepth;c.volumeIlluminationSamples=p->volumeIlluminationSamples;c.volumeIndirectSamples=p->volumeIndirectSamples;
   c.volumeOverlapMode=p->volumeOverlapMode;c.volumeTransmittanceThreshold=p->volumeTransmittanceThreshold;
   c.volumeAttenuationFactor=p->volumeAttenuationFactor;c.volumeContributionFactor=p->volumeContributionFactor;
   c.volumePhaseAttenuationFactor=p->volumePhaseAttenuationFactor;
   c.invVolumeQuality=1.0f/p->volumeQuality;c.invVolumeShadowQuality=1.0f/p->volumeShadowQuality;
   for(int i=0;i<4;++i)c.viewport[i]=p->viewport[i];c.textureDiffScale=p->textureDiffScale;
   c.pixelSamples=p->pixelSamples.empty()?nullptr:p->pixelSamples.data();
-  c.motionBlur=p->motion.on?1u:0u;c.shutterBias=p->shutterBias;c.lightFilters=p->filterLists.empty()?0u:1u;c.modoSwitches=p->modoSwitches;
+  c.gather=p->gather.empty()?nullptr:p->gather.data();c.fullSamples=p->fullSamples.empty()?nullptr:p->fullSamples.data();c.sampleBase=p->sampleBase.empty()?nullptr:p->sampleBase.data();
+  // Rhea's phase 2 (host memory here; the GPU lane uploads the cache and the gather tiles, async_gpu.h uploadConfig).
+  c.frameCache=p->frameCache&&!p->frameCache->empty()?p->frameCache->data():nullptr;
+  for(int i=0;i<12;++i)c.cacheToCamera[i]=p->cacheToCamera[i];for(int i=0;i<8;++i)c.cacheRaster[i]=p->cacheRaster[i];
+  c.cacheContinue=p->cacheContinue;c.cacheDepthTolerance=p->cacheDepthTolerance;c.qmcDepth=p->qmcDepth;
+  c.motionBlur=p->motion.on?1u:0u;c.shutterBias=p->shutterBias;c.lightFilters=p->filterLists.empty()?0u:1u;c.modoSwitches=p->modoSwitches;c.shadows=p->shadows?1u:0u;
   // Bounce-ray reuse: the bounce ray types each mesh is as visible to as to shadow rays (2); none with shadow linking,
   // whose occluders depend on the light.
   const char* reuse=std::getenv("XPU2_SESSION_SHADOW_REUSE");

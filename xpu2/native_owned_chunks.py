@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Two owner-thread native chunks; original per-chunk shading and integration sizes."""
 from pathlib import Path
 from . import native_integration_profile as base

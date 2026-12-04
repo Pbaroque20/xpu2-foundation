@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library, shared CPU/CUDA: MoonRay's colour corrections
 // (shading/ispc/ColorCorrect.isph), used by DwaBase's colour corrections, the
 // DwaColorCorrect material and the colour-correct maps. Derived from MoonRay

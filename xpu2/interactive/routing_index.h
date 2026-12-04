@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 routing/publication layer over the existing immutable scene index.
 // Classifier evidence and RDL2 capture are separate adapters. Unknown = fallback.
 #pragma once

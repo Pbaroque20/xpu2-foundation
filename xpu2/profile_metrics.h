@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Diagnostic process-exit aggregate. No production DLL-unload lifecycle implied.
 #include <atomic>
 #include <chrono>

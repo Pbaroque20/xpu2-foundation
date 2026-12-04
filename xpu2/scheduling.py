@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Bounded single-owner scheduling model, NOT a native renderer or RNG.
 
 Workers may execute in any order. The coordinator publishes complete blocks in
