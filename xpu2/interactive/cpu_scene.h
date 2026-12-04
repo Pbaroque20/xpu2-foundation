@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private experimental canonical-scene adapter. Preparation is NOT qualification.
 #pragma once
 #include "canonical_session.h"
@@ -207,8 +209,12 @@ struct Plan {
     std::vector<MeshLightEntry> meshLightTables;
     unsigned bsdfSamples=1,lightSamples=1,maxDepth=0,maxDiffuseDepth=0,clampDepth=1;float rrThreshold=0,clampValue=0;
     float presenceThreshold=0.999f,presenceQuality=0.75f;
+    bool shadows=true;  // enable_shadowing
     unsigned maxGlossyDepth=0,maxMirrorDepth=0,maxHairDepth=0,maxPresenceDepth=0,shadowTerminatorFix=0;float roughnessClamping=0,transparencyThreshold=1;
     unsigned bssrdfSamples=4,maxSubsurfacePerPath=1,enableSss=1;
+    // Mirror and refraction bounces outside max_depth (MOONRAY_MODO_MIRROR_OUTSIDE_TOTAL, tools/port_mirror_outside_total.py).
+    unsigned mirrorOutsideTotal=1;
+    unsigned wireframePresence=1;  // MOONRAY_MODO_WIREFRAME_PRESENCE
     // The path tracer's materials (shade_material.h): one record per material, parameters in a pool.
     std::vector<shade::MaterialRecord> materialRecords;std::vector<float> materialPool;
     // World to MoonRay's render space: the camera's space at its first motion step (3x4 rows).
@@ -303,7 +309,7 @@ using PlanView=std::shared_ptr<const Plan>;
 // camera's visible geometry first (visibility_first.h); a stand-in of the plan before is taken over as it is.
 // cancel: set, the preparation ends (Cancelled) before its next geometry, never inside a tessellation: the session's
 // quit, or a scene loaded anew, abandons the full plan behind a coarse first pass without waiting for it.
-struct Limits {size_t vertices=16000000,triangles=16000000,bytes=1ull<<30,objects=1000000,pixels=8388608,gpuBytes=~size_t(0);bool coarse=false;
+struct Limits {size_t vertices=16000000,triangles=16000000,bytes=1ull<<30,objects=1000000,pixels=size_t(16384)*16384,gpuBytes=~size_t(0);bool coarse=false;
  std::shared_ptr<const std::set<std::string>> fullDetail;std::shared_ptr<const std::atomic<bool>> cancel;};
 // A preparation abandoned (Limits::cancel).
 struct Cancelled:std::exception{const char* what()const noexcept override{return "preparation abandoned";}};
@@ -2183,7 +2189,7 @@ inline void admitCurves(const rdl::SceneObject& o,const rdl::Mat4d& transform,Me
  std::vector<unsigned> counts;std::vector<float> points;  // object space: x, y, z, radius
  int type=0;
  if(fur){
-  {std::set<std::string> allowed{"file","curves_subtype","tessellation_rate","node_xform"};allowed.insert(geometryVisibilityAttributes().begin(),geometryVisibilityAttributes().end());attributes(o,allowed);}
+  {std::set<std::string> allowed{"file","curves_subtype","tessellation_rate","node_xform"};allowed.insert(geometryVisibilityAttributes().begin(),geometryVisibilityAttributes().end());attributes(o,allowed,{},{"node_xform"});}
   const std::string path=get<rdl::String>(o,"file");std::ifstream source(path,std::ios::binary);
   char magic[4];uint32_t fibres=0;uint64_t total=0;float ends[2];
   need(bool(source.read(magic,4))&&std::memcmp(magic,"MFC1",4)==0&&bool(source.read(reinterpret_cast<char*>(&fibres),4))&&bool(source.read(reinterpret_cast<char*>(&total),8))&&bool(source.read(reinterpret_cast<char*>(ends),8)),o.getName()+": cannot read the fur file");
@@ -2288,6 +2294,26 @@ inline void admitCurves(const rdl::SceneObject& o,const rdl::Mat4d& transform,Me
     need(std::isfinite(step[4*i+3])&&step[4*i+3]>=0,o.getName()+": invalid curve point");}
    if(k==0)m.curvePoints=std::move(step);else m.curveSteps.push_back(std::move(step));}
   for(const auto& s:m.curveSteps)m.curveStepPointers.push_back(s.data());
+ }
+ // Fur (ModoFurGeometry) on a moving skin: the kit gives it node_xform as blur(open, close) (7aba340b). Its points at
+ // the shutter's two ends through the transform there (applyTransformation: geometry2render lerped at each step's time),
+ // the radii scaled by each; it was refused ("animated value unsupported") and the frame fell back to MoonRay.
+ if(fur&&motion&&motion->on){namespace sm=scene_rdl2::math;
+  const sm::Mat4f x0=sm::toFloat(o.get<rdl::Mat4d>("node_xform",rdl::TIMESTEP_BEGIN)),x1=sm::toFloat(o.get<rdl::Mat4d>("node_xform",rdl::TIMESTEP_END));
+  if(!sm::isEqual(x0,x1)){
+   std::vector<float> first;
+   for(int k=0;k<2;++k){const float t=k?motion->closeDelta:motion->openDelta;
+    const sm::Xform3f p2r(sm::lerp(sm::xform<sm::Xform3f>(x0),sm::xform<sm::Xform3f>(x1),t));
+    const float s=(sm::length(p2r.l.vx)+sm::length(p2r.l.vy)+sm::length(p2r.l.vz))/3.f;
+    std::vector<float> step(points.size());
+    for(size_t i=0;i<vertices;++i){const sm::Vec3f q=sm::transformPoint(p2r,sm::Vec3f(points[4*i],points[4*i+1],points[4*i+2]));
+     step[4*i]=q.x;step[4*i+1]=q.y;step[4*i+2]=q.z;step[4*i+3]=points[4*i+3]*s;
+     need(std::isfinite(q.x)&&std::isfinite(q.y)&&std::isfinite(q.z)&&std::isfinite(step[4*i+3])&&step[4*i+3]>=0&&
+          std::abs(q.x)<=10000&&std::abs(q.y)<=10000&&std::abs(q.z)<=10000,o.getName()+": invalid curve point");}
+    if(k==0)first=std::move(step);else m.curveSteps.push_back(std::move(step));}
+   m.curvePoints=std::move(first);
+   for(const auto& s:m.curveSteps)m.curveStepPointers.push_back(s.data());
+  }
  }
  // The index buffer: a span's first point, its curve, its place along the curve.
  unsigned offset=0;
@@ -3130,7 +3156,7 @@ inline std::string geometryKey(const rdl::SceneObject& o,const std::vector<std::
  // The kit's MoonRay Source Overrides (their switches can change what a displacement's maps give), as each is read:
  // unset and 1 the same tessellation, and the kit's 1 and 0 keyed as before.
  for(const char* name:{"MOONRAY_MODO_TOON_TERMINATOR","MOONRAY_MODO_TOON_ALBEDO","MOONRAY_MODO_USD_SPECULAR","MOONRAY_MODO_OPAQUE_ALPHA",
-                       "MOONRAY_MODO_TRANSMISSION_ROUGHNESS"})k.add(std::string(name)+"="+(modoSourceOverride(name)?"1":"0"));
+                       "MOONRAY_MODO_TRANSMISSION_ROUGHNESS","MOONRAY_MODO_SRGB_CURVE"})k.add(std::string(name)+"="+(modoSourceOverride(name)?"1":"0"));
  // The textures' files as they are now (a file changed under the same name is another tessellation): each read once while
  // the session holds it (texture::File::stamp), the same bytes as read here for every piece before.
  for(const auto& f:plan.textures){k.add(f->name.string());const auto& s=f->stamp();k.add(&s.size,sizeof s.size);k.add(&s.when,sizeof s.when);}
@@ -3211,7 +3237,7 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   }
  }
  need(verts*sizeof(V3)+tris*sizeof(Tri)<=limits.bytes,geometryBudgetText(verts*sizeof(V3)+tris*sizeof(Tri),limits.bytes));
- attributes(sv,{"enable_displacement","dicing_camera","resumable_output","checkpoint_active","checkpoint_interval","checkpoint_bg_write","resume_render","exr_header_attributes","camera","layer","image_width","image_height","pixel_samples","sampling_mode","min_adaptive_samples","max_adaptive_samples","target_adaptive_error","frame","lock_frame_noise","pixel_filter","pixel_filter_width","bsdf_samples","light_samples","max_depth","max_diffuse_depth","enable_dof","enable_motion_blur","sample_clamping_value","shadow_terminator_fix","two_stage_output","russian_roulette_threshold","lights_visible_in_camera","light_sampling_mode","light_sampling_quality","max_glossy_depth","max_mirror_depth","sample_clamping_depth","scene_scale",
+ attributes(sv,{"enable_shadowing","enable_displacement","dicing_camera","resumable_output","checkpoint_active","checkpoint_interval","checkpoint_bg_write","resume_render","exr_header_attributes","camera","layer","image_width","image_height","pixel_samples","sampling_mode","min_adaptive_samples","max_adaptive_samples","target_adaptive_error","frame","lock_frame_noise","pixel_filter","pixel_filter_width","bsdf_samples","light_samples","max_depth","max_diffuse_depth","enable_dof","enable_motion_blur","sample_clamping_value","shadow_terminator_fix","two_stage_output","russian_roulette_threshold","lights_visible_in_camera","light_sampling_mode","light_sampling_quality","max_glossy_depth","max_mirror_depth","sample_clamping_depth","scene_scale",
   "max_hair_depth","max_presence_depth","presence_threshold","presence_quality","enable_presence_shadows","roughness_clamping_factor","transparency_threshold","bssrdf_samples","max_subsurface_per_path",
   "enable_subsurface_scattering","max_volume_depth","volume_quality","volume_shadow_quality","volume_illumination_samples",
   "volume_opacity_threshold","volume_overlap_mode","volume_attenuation_factor","volume_contribution_factor","volume_phase_attenuation_factor",
@@ -3275,6 +3301,7 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   need(glossy>=0&&glossy<=16&&mirror>=0&&mirror<=16&&hair>=0&&hair<=16&&presenceDepth>=0&&presenceDepth<=64,"Bounce budget");
   {const float threshold=get<rdl::Float>(sv,"presence_threshold"),quality=get<rdl::Float>(sv,"presence_quality");
    need(std::isfinite(threshold)&&std::isfinite(quality),"Invalid presence settings");plan->presenceThreshold=threshold;plan->presenceQuality=quality;}
+ plan->shadows=get<rdl::Bool>(sv,"enable_shadowing");
   plan->maxGlossyDepth=unsigned(glossy);plan->maxMirrorDepth=unsigned(mirror);plan->maxHairDepth=unsigned(hair);plan->maxPresenceDepth=unsigned(presenceDepth);
   int stf=get<rdl::Int>(sv,"shadow_terminator_fix");need(stf>=0&&stf<=4,"Invalid shadow terminator fix");plan->shadowTerminatorFix=unsigned(stf);
   float roughnessClamping=get<rdl::Float>(sv,"roughness_clamping_factor"),transparency=get<rdl::Float>(sv,"transparency_threshold");
@@ -3288,6 +3315,8 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   if(bssrdf>4){std::printf("MoonRay XPU2: Subsurface Samples %d: XPU2 takes 4 x 4 at a hit (raise Pixel Samples for less noise)%c",bssrdf,char(10));bssrdf=4;}
   plan->bssrdfSamples=unsigned(std::max(2,bssrdf*bssrdf));plan->maxSubsurfacePerPath=unsigned(maxSss);
   plan->enableSss=get<rdl::Bool>(sv,"enable_subsurface_scattering")?1u:0u;
+  plan->mirrorOutsideTotal=modoSourceOverride("MOONRAY_MODO_MIRROR_OUTSIDE_TOTAL")?1u:0u;
+  plan->wireframePresence=modoSourceOverride("MOONRAY_MODO_WIREFRAME_PRESENCE")?1u:0u;
   // The volume settings (RenderContext's integrator parameters): the transmittance threshold from the opacity one, the
   // factors clamped to [0, 1]. Volume quality only steps heterogeneous volumes (none are admitted).
   int maxVolumeDepth=get<rdl::Int>(sv,"max_volume_depth"),illumination=get<rdl::Int>(sv,"volume_illumination_samples"),overlap=get<rdl::Int>(sv,"volume_overlap_mode");
@@ -3587,7 +3616,8 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
  // unless 0): every material record carries the shading ones, a DwaToonMaterial's its smooth shadow origins.
  {auto on=[](const char* n){return modoSourceOverride(n);};
   const unsigned global=(on("MOONRAY_MODO_TOON_TERMINATOR")?unsigned(shade::MatModoToonTerminator):0u)|
-                        (on("MOONRAY_MODO_TRANSMISSION_ROUGHNESS")?unsigned(shade::MatModoTransmissionRoughness):0u);
+                        (on("MOONRAY_MODO_TRANSMISSION_ROUGHNESS")?unsigned(shade::MatModoTransmissionRoughness):0u)|
+                        (on("MOONRAY_MODO_THIN_GLASS_SHADOWS")?unsigned(shade::MatModoThinGlassShadows):0u);
   for(const auto& [name,index]:materialIds){auto& rec=plan->materialRecords[index];rec.flags|=global;
    const auto found=sorted.find(name);
    if(found!=sorted.end()&&found->second->getSceneClass().getName()=="DwaToonMaterial"&&on("MOONRAY_MODO_TOON_TERMINATOR"))rec.flags|=shade::MatModoToonMaterial;}
@@ -3666,6 +3696,9 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   // A volume shader: the mesh bounds a volume (with or without a surface of its own).
   const rdl::SceneObject* volumeShader=paths?layer.lookupVolumeShader(id):nullptr;
   need((mat&&materialIds.count(mat->getName()))||(volumeShader&&!mat),o.getName()+": missing diffuse material");need(lights,"Missing light set");
+  // Whether its triangles keep their polygons' corners (the wireframe AOV or a polygon map such as WireframeMap reads
+  // them): part of what a kept or cached mesh must match, or a wireframe drew every triangle's diagonal (soak, 2026-12-02).
+  const bool polysWanted=(plan->aovs&&plan->aovs->wireframe)||(mat&&(plan->materialRecords.at(materialIds.at(mat->getName())).flags&shade::MatPolyVertices));
   const auto& ls=lights->getLights();
   if(paths){
    // Its light set as a bitset over the lights, shared with any mesh whose set is the same.
@@ -3767,7 +3800,8 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   // space for every instance of it, placed by each instance's transform as MoonRay's instances are (its hits through
   // IntersectionInit's transforms), with the instance's attributes its own. Baked into a mesh of its own as before: an
   // instance that moves, bounds a volume, is single-sided, is the bake camera's mesh, or whose triangles XPU2 displaces.
-  const std::string sharedKey=o.getName()+piece.suffix;
+  // Instances share it only with those whose materials want the same polygon corners (polysWanted).
+  const std::string sharedKey=o.getName()+piece.suffix+(polysWanted&&paths?"|polyvertices":"");
   const bool shareInstance=paths&&item.instancer&&!item.moves&&o.getSceneClass().getName()=="RdlMeshGeometry"&&volumeIndex<0&&mat&&
    !meshHasMotion(o)&&&o!=bakeGeometry&&get<rdl::Int>(o,"side_type")!=1&&!(displacementShader&&!subdGeometry&&!polyGeometry)&&sharedInstances();
   const long long lookupBegan=nowNs();
@@ -3803,7 +3837,7 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   // a car's four tyres were made again for any edit of anything (3.3 s), and every instance's geometry after them.
   if(!data&&previous&&previous->domain==domain&&(!item.instancer||shareInstance)&&o.getSceneClass().getName()!="ModoFurGeometry"&&(!objectDisplaced||!displacementKey.empty())&&&o!=bakeGeometry&&
    !(adaptiveMesh&&!dicingCamera))for(auto& old:previous->meshes)if(old.data->name==meshName&&old.data->signature==sig&&(!shareInstance||old.data->instanced)&&old.data->displacementKey==displacementKey&&
-   (!old.data->coarse||coarseTessellation())&&old.data->polyVertices.empty()==!(plan->aovs&&plan->aovs->wireframe)&&((o.getSceneClass().getName()!="RdlMeshGeometry"&&o.getSceneClass().getName()!="RdlCurveGeometry"&&!isPoints(o.getSceneClass().getName()))||!meshHasMotion(o)||previous->motion==plan->motion)){data=old.data;++plan->reusedMeshes;reusedData=true;break;}
+   (!old.data->coarse||coarseTessellation())&&old.data->polyVertices.empty()==!(polysWanted&&paths)&&((o.getSceneClass().getName()!="RdlMeshGeometry"&&o.getSceneClass().getName()!="RdlCurveGeometry"&&!isPoints(o.getSceneClass().getName()))||!meshHasMotion(o)||previous->motion==plan->motion)){data=old.data;++plan->reusedMeshes;reusedData=true;break;}
   // A plain mesh whose node_xform alone changed since it was made (MeshData::shape): its data taken over, placed anew as
   // an instance from where it was made to where it is (below, once its plan entry is made). A car turned whole, then a
   // mesh edited, made every mesh again (2.2 s).
@@ -3812,7 +3846,7 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
      o.getSceneClass().getName()=="RdlMeshGeometry"&&!get<rdl::Bool>(o,"is_subd")&&!meshHasMotion(o)){
    const auto shape=shapeSignature(o,frame);
    for(auto& old:previous->meshes)if(old.data->placeable&&old.data->name==meshName&&old.data->shape==shape&&old.data->steps.empty()&&(!old.data->coarse||coarseTessellation())&&
-    old.data->displacementKey==displacementKey&&old.data->polyVertices.empty()==!(plan->aovs&&plan->aovs->wireframe)){
+    old.data->displacementKey==displacementKey&&old.data->polyVertices.empty()==!(polysWanted&&paths)){
     data=old.data;++plan->reusedMeshes;reusedData=true;placedAnew=true;
     for(int i=0;i<4;++i)for(int j=0;j<4;++j)placedFrom[i][j]=old.data->placedBy[4*i+j];break;}}
   prepLaps().add("meshes' signatures and lookups",double(nowNs()-lookupBegan)*1e-9);
@@ -3855,7 +3889,7 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
      // (geometryKey). Modo's preview names one wherever the scene's displacement tessellation is fixed, and no
      // subdivision surface or displaced mesh of such a scene had been kept (9Spheres, 2026-11-21).
      true){
-   cacheKey=geometryKey(o,sig,subdivisionOnly?"subdivision|"+piece.suffix:displacementKey,*plan,shareInstance,sv);
+   cacheKey=geometryKey(o,sig,subdivisionOnly?"subdivision|"+piece.suffix+(polysWanted?"|polyvertices":""):displacementKey,*plan,shareInstance,sv);
    if(auto m=loadGeometry(cacheKey)){m->name=meshName;m->signature=sig;m->displacementKey=displacementKey;if(shareInstance)m->instanced=true;
     data=std::move(m);cacheHit=true;++plan->preparedMeshes;
     // A coarse plan's mesh the cache holds at full detail: read as the full plan reads it, sooner than a coarse one is made.
@@ -3869,7 +3903,7 @@ X2_SPLIT_INLINE PlanView prepare(const rdl::SceneContext& context,const Canonica
   else if(!data&&paths&&spatial&&geometryCacheOn()&&(!coarseTessellation()||coarseCacheGate())&&!objectDisplaced&&!subdGeometry&&!polyGeometry&&
           o.getSceneClass().getName()=="RdlMeshGeometry"&&!get<rdl::Bool>(o,"is_subd")&&(!item.instancer||shareInstance)&&!item.moves&&
           !meshHasMotion(o)&&&o!=bakeGeometry&&volumeIndex<0&&!volumeShader){
-   cacheKey=geometryKey(o,sig,"plain|"+piece.suffix,*plan,shareInstance,sv);
+   cacheKey=geometryKey(o,sig,"plain|"+piece.suffix+(polysWanted?"|polyvertices":""),*plan,shareInstance,sv);
    if(auto m=loadGeometry(cacheKey)){m->name=meshName;m->signature=sig;m->displacementKey.clear();
     if(shareInstance)m->instanced=true;
     else{const auto transform=affine(o);m->placeable=true;m->shape=shapeSignature(o,frame);

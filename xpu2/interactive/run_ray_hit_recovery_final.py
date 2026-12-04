@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private post-timing correctness, continuation and fallback checks."""
 import json,sys,subprocess,traceback
 from pathlib import Path

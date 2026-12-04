@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Writes bc6h_core.h: a BC6H texel decoder for XPU2's GPU programs and CPU lane, for texture overflow mode.
 
 The fourteen modes' bit layouts are the format's, as written in the comments of ISPC Texture Compressor's kernel.ispc

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Owned incremental scene resources for the isolated XPU2 coordinator.
 // No Modo/native SceneContext pointers or device handles are stored here.
 #pragma once

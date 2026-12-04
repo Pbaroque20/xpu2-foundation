@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 #pragma once
 namespace moonray { namespace pbr { class TLState;struct RayState; } }
 namespace xpu2::nativepath {

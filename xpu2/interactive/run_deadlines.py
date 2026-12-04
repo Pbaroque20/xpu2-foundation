@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private CPU/OptiX stage suspension, real images and epoch lifetime checks."""
 import argparse,array,json,subprocess
 from pathlib import Path

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Bounded single-worker decode queue. No CUDA or host-scene APIs on the worker.
 #pragma once
 #include "texture_cache.h"

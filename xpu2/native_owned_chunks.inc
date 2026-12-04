@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 namespace xpu2::nativepath {
 inline void ownedReset(){
     const char* mode=std::getenv("XPU2_OWNED_CHUNKS");ownedDepth=mode && !std::strcmp(mode,"2")?2:0;

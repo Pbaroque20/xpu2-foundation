@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Build the asynchronous renderer's worker (async_probe.exe) and its OptiX program.
 
 build_async.py --source <MoonRayForModo development tree> --runtime <pinned reference> --output <new folder>

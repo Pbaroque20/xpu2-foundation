@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private experimental: MoonRay's displacement of triangle meshes for the path tracer (PATH_TRACER.md). The uniform
 // tessellation of PolyMesh::tessellate (TriMesh::generateIndexBufferAndSurfaceSamples and generateVertexBuffer, over
 // MeshTessellationUtil's lookups and ring stitching), PolyMesh::displaceMesh through a NormalDisplacement or a

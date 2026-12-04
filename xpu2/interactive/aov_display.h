@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Display filters as MoonRay runs them (rndr/DisplayFilterDriver.cc), with MoonRay's own filters: the scene XPU2
 // reads holds proxies, which carry no code, so the display filters and the render outputs they read are copied into
 // a scene context of their own that loads the real filter DSOs. MoonRay's InputBuffer feeds each filter its inputs:

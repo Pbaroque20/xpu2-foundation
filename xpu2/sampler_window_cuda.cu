@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Experimental version-2 boundary kernel. Concatenated after sampler_cuda.cu.
 // RSequence/hash arithmetic adapted from MoonRay, Copyright 2023-2024
 // DreamWorks Animation LLC, Apache-2.0. See CUDA_SAMPLER_LICENSES.md.

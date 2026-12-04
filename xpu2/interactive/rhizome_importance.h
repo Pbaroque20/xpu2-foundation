@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The master's importance of each rhizome cell (RHIZOME.md, 3 and plan 9), from the scene indexer's first-hit probe: a
 // camera ray every few pixels (rhizome_session.inc traces them, as device_suit.h's probe does), each giving what it
 // hit (the object, its depth, its families, the volumes before it and whether one glows). A cell matters by:

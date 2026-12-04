@@ -7,6 +7,7 @@
 #include "bc6h_core.h"
 #if !defined(__CUDA_ARCH__)
 #include <atomic>
+#include <cstdlib>
 #include <thread>
 #endif
 namespace xpu2::interactive::tex {
@@ -90,6 +91,13 @@ struct Binding {const Image* image=nullptr;float sx=1,sy=1,ox=0,oy=0,bias=0;unsi
 struct Maps {Binding diffuse,emission;};
 struct Footprint {float u,v,dudx,dvdx,dudy,dvdy;};
 X2_HD inline float clamp(float x,float lo,float hi){return fminf(fmaxf(x,lo),hi);}
+// A filtered 8-bit channel made linear (Binding gamma): 2, the sRGB curve, as the kit's patched MoonRay with
+// MOONRAY_MODO_SRGB_CURVE on (tools/port_srgb_curve.py, modoEightBitLinear, step for step); 1, MoonRay's power of 2.2.
+X2_HD inline float eightBitLinear(float c,unsigned mode){if(!(c>0))return 0;if(mode==2)return c<=0.04045f?c*(1.f/12.92f):powf((c+0.055f)*(1.f/1.055f),2.4f);return powf(c,2.2f);}
+#if !defined(__CUDA_ARCH__)
+// The Binding gamma of an 8-bit texture MoonRay linearises: 2 (the sRGB curve) unless MOONRAY_MODO_SRGB_CURVE=0, then 1.
+inline unsigned eightBitGamma(){const char* v=std::getenv("MOONRAY_MODO_SRGB_CURVE");return !v||v[0]!='0'?2u:1u;}
+#endif
 // OIIO host approximations also used on CUDA (not CUDA fast intrinsics).
 X2_HD inline float atan(float y,float x){float a=fabsf(x),b=fabsf(y);float k=b==0?0.f:(a==b?1.f:(b>a?a/b:b/a));float s=1.f-(1.f-k),t=s*s;
  float r=s*(0.430165678f*t+1.f)/((0.0579354987f*t+0.763007998f)*t+1.f);if(b>a)r=1.5707963267948966f-r;if(copysignf(1.f,x)<0)r=surface::Pi-r;return copysignf(r,y);}
@@ -171,7 +179,7 @@ template<class Sink>X2_HD inline Status trilinear(const Binding& b,float s,float
  else if(b.mode==2){levels[0]=levels[1];lw[0]=1;lw[1]=0;}
  V3 result{};bool lacking=false;for(int k=0;k<2;++k){if(lw[k]==0)continue;V3 value;auto status=b.mode==3?bilinear(image,unsigned(levels[k]),s,t,b.wrap!=0,value,sink):closest(image,unsigned(levels[k]),s,t,b.wrap!=0,value,sink);if(status==Miss){lacking=true;continue;}if(status!=Ready)return status;result=surface::add(result,surface::mul(value,lw[k]));}
  if(lacking)return Miss;
- if(b.gamma)result={powf(fmaxf(result.x,0),2.2f),powf(fmaxf(result.y,0),2.2f),powf(fmaxf(result.z,0),2.2f)};
+ if(b.gamma)result={eightBitLinear(result.x,b.gamma),eightBitLinear(result.y,b.gamma),eightBitLinear(result.z,b.gamma)};
  if(!surface::finite(result))return Invalid;out=result;return Ready;
 }
 // Admitted subset: stored 2D RGB mips, anisotropy 4, bilinear, zero blur,
@@ -200,7 +208,7 @@ template<class Sink>X2_HD inline Status lookup(const Binding& b,Footprint f,V3& 
  if(n==1){weight[0]=1;pos[0]=0;}else if(n==2){weight[0]=weight[1]=.5f;pos[0]=-.5f;pos[1]=.5f;}else{float sum=0,scale=major/LL;for(int i=0;i<n;++i){pos[i]=2*(i+.5f)*(1.f/n)-1;float x=pos[i]*scale;weight[i]=exp(-2*x*x);sum+=weight[i];}for(int i=0;i<n;++i)weight[i]/=sum;}
  V3 result{};bool lacking=false;for(int k=0;k<2;++k){if(lw[k]==0)continue;V3 acc{};for(int i=0;i<n;++i){V3 value;auto status=bilinear(image,unsigned(levels[k]),s+pos[i]*sm,t+pos[i]*tm,b.wrap!=0,value,sink);if(status==Miss){lacking=true;continue;}if(status!=Ready)return status;acc=surface::add(acc,surface::mul(value,weight[i]));}result=surface::add(result,surface::mul(acc,lw[k]));}
  if(lacking)return Miss;
- if(b.gamma)result={powf(fmaxf(result.x,0),2.2f),powf(fmaxf(result.y,0),2.2f),powf(fmaxf(result.z,0),2.2f)};
+ if(b.gamma)result={eightBitLinear(result.x,b.gamma),eightBitLinear(result.y,b.gamma),eightBitLinear(result.z,b.gamma)};
  if(!surface::finite(result))return Invalid;out=result;return Ready;
 }
 X2_HD inline Status lookup(const Binding& b,Footprint f,V3& out){NoSink sink;return lookup(b,f,out,sink);}

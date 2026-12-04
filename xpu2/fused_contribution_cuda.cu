@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Restricted contribution arithmetic adapted from MoonRay PathIntegratorUtil.ispc
 // and powerHeuristic, DreamWorks Animation LLC, Apache-2.0. No shadowing/clamp.
 __device__ void ownedContribution(const float* inputs,const U* sampled,float* output,U count) {

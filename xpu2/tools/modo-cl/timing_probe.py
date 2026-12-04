@@ -1,4 +1,6 @@
 # python
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Headless Modo probe: where the kit's time goes handing a scene to the preview renderer, for each scene in
 MOONRAY_PROBE_SCENES (';'): host.snapshot (Modo's scene read, meshes included), rdla.scene_text with the geometry's
 long lists collected as binary, and the binary file's write; with a profile of the read and the text by function

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """make_rw_probe.py <out folder>: one random-walk sphere (radius 0.7) under a white environment of radiance 1, seen from
 straight above (64x64, the centre pixel on its pole), no other geometry and no bounces: the pixel is the walk's mean
 throughput. Writes grid-8 and grid-32 scenes and a fixtures report."""

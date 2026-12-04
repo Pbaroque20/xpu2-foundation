@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library, shared CPU/CUDA: the hit's shading state from a
 // mesh's attributes, and the materials (MoonRay's material DSOs' shade()
 // functions over the BsdfBuilder). Derived from MoonRay Apache-2.0
@@ -336,7 +338,8 @@ enum MaterialFlags : U32 {
     MatModoToonTerminator = 4,
     MatModoTransmissionRoughness = 8,
     MatModoToonMaterial = 16,
-    MatModoCatcherMatte = 32  // a shadow catcher's modo_shadow_matte (tools/port_shadow_catcher.py)
+    MatModoCatcherMatte = 32,  // a shadow catcher's modo_shadow_matte (tools/port_shadow_catcher.py)
+    MatModoThinGlassShadows = 64  // MOONRAY_MODO_THIN_GLASS_SHADOWS (tools/port_thin_glass_shadows.py)
 };  // MatPolyVertices: its maps read the hit polygon
 // maps: the material's map program (shade_maps.h), NoMapProgram for none; bindings: its own bound
 // attributes (UsdPreviewSurface; a DwaBase tree's are on its nodes).
@@ -855,7 +858,8 @@ X2_CALL U32 materialPresence(const MaterialRecord& m0, const float* pool, const 
         applyBindings(reinterpret_cast<float*>(&p), reinterpret_cast<const MapBinding*>(pool + m->bindings), m->bindingCount, regs);
         presence = presenceUsdPreviewSurface(p);
     } else if (m->kind == MatDwaBase && m->count >= DwaTreeFloats) {
-        presence = dwaTreePresence(pool, *reinterpret_cast<const DwaTree*>(pool + m->offset), st, regs);
+        presence = dwaTreePresence(pool, *reinterpret_cast<const DwaTree*>(pool + m->offset), st, regs,
+                                   (m->flags & MatModoThinGlassShadows) != 0);
     }
     return tex::Ready;
 }

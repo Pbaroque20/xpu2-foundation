@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private startup qualification: fixed gates, independent caches, paired images/timing."""
 import json,subprocess,statistics,traceback,argparse,time
 from pathlib import Path

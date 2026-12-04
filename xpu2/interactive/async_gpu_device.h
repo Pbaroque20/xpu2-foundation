@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // What every module of the GPU program shares (async_gpu.cu, async_material.cu): the launch parameters, named as
 // OptiX links them, and the textures' device side (a miss asks for the tile).
 #pragma once

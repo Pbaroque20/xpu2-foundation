@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Timing and image worker for the asynchronous renderer. No Modo API.
 //
 // async_probe scene runtime ptx assets output threads repeats mode

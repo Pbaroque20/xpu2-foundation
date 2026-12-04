@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """State AOVs through volumes: make_volume_depth_scenes.py <folder>. The emissive scenes' floor and ball with a fog
 sphere half over the horizon (camera rays through it hit the floor or nothing), depth, P and Wp outputs; the fog's
 surface opacity threshold at its default and low, and two overlapping fogs of different thresholds."""

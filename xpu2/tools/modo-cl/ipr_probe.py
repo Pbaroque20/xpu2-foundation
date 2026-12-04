@@ -1,4 +1,6 @@
 # python
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Headless Modo probe: MoonLightIPR's readings of each scene in MOONRAY_PROBE_SCENES (';') as the preview makes them,
 timed: a first reading and its packing (moonlightipr_scene.pack), then an item moved and the scene read and packed
 again (whole, and with the geometry kept, as on a mouse release), into MOONRAY_PROBE_OUT/<scene name>/ipr.json.

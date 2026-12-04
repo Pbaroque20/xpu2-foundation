@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 # Explicit publication of owned native sample windows; isolated optional build.
 from xpu2.profile_patch import replace
 

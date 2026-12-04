@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Diagnostic-only exclusive host stages and per-flight GPU intervals on reviewed sources."""
 import re,shutil
 from pathlib import Path

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Bounded cross-block numeric prefetch; native integration order stays unchanged."""
 from pathlib import Path
 from . import native_efficiency as base

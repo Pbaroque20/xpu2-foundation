@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Native metadata discovery; resolver supplies verified file/content identities.
 #pragma once
 #include "rdl_scene_index.h"

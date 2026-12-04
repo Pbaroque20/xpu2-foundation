@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library, shared CPU/CUDA: the DwaBase combinators
 // (DwaLayer, DwaMix, DwaTwoSided, DwaSwitch, DwaColorCorrect, DwaAdjust) as a
 // tree of nodes the devices walk without recursion (OptiX has none), and
@@ -846,7 +848,10 @@ struct PresenceFrame {
     U32 node, phase;
     float t, p0, cast;  // cast: 1 when the result is to be kept as a bool
 };
-X2_CALL float dwaTreePresence(const float* pool, const DwaTree& tree, const State& st, const Color* regs) {
+// thinGlass: MoonRay's Modo override (tools/port_thin_glass_shadows.py): a leaf with Thin Geometry is present only as
+// far as it does not let light through, 1 - transmission x luminance(transmission colour) x (1 - metallic), its values
+// as set (not through a map). Shadow rays alone ask (materialPresence).
+X2_CALL float dwaTreePresence(const float* pool, const DwaTree& tree, const State& st, const Color* regs, bool thinGlass = false) {
     PresenceFrame stack[DwaMaxDepth];
     U32 depth = 0;
     float result = 1.0f;
@@ -870,6 +875,23 @@ X2_CALL float dwaTreePresence(const float* pool, const DwaTree& tree, const Stat
                 const MapBinding* b = reinterpret_cast<const MapBinding*>(pool + n.bindings);
                 for (U32 i = 0; i < n.bindingCount; ++i)
                     if (b[i].offset == U32(X2_OFFSETOF(DwaInputs, presence) / sizeof(float))) applyRule(&p, b[i].rule, regs[b[i].reg]);
+            }
+            if (thinGlass && r.u.up.thinGeometry) {
+                // Each as the material renders it at the hit: a bound value its map's result under its rule, as MoonRay
+                // evaluates them (tools/port_thin_glass_shadows_v2.py). As set, a Shader Tree material's metallic was its
+                // map's multiplier, 1, and no light came through.
+                Color tc = r.in.transmissionColor;
+                float tr = r.in.transmission, me = r.in.metallic;
+                if (n.bindingCount) {
+                    const MapBinding* b = reinterpret_cast<const MapBinding*>(pool + n.bindings);
+                    for (U32 i = 0; i < n.bindingCount; ++i) {
+                        if (b[i].offset == U32(X2_OFFSETOF(DwaInputs, transmission) / sizeof(float))) applyRule(&tr, b[i].rule, regs[b[i].reg]);
+                        else if (b[i].offset == U32(X2_OFFSETOF(DwaInputs, metallic) / sizeof(float))) applyRule(&me, b[i].rule, regs[b[i].reg]);
+                        else if (b[i].offset == U32(X2_OFFSETOF(DwaInputs, transmissionColor) / sizeof(float))) applyRule(&tc.x, b[i].rule, regs[b[i].reg]);
+                    }
+                }
+                const float through = saturate(tr) * saturate(0.2126f * tc.x + 0.7152f * tc.y + 0.0722f * tc.z) * (1.0f - saturate(me));
+                p *= 1.0f - through;
             }
             finish(saturate(p));
             break;

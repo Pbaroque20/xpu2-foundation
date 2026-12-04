@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Host side of MoonRay's light tree (light_tree.h): LightTree::build over one light set's bounded lights, as
 // MoonRay builds it (LightTree.cc, LightTreeUtil.cc), its quirks included: twelve buckets an axis, the last non-empty
 // bucket dropped when the bucket after it is empty (purgeEmptyBuckets), and nodes taking a split's energy, cone and

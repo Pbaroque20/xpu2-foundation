@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Diagnostic bounded native queue helping at an unresolved GPU dependency."""
 from pathlib import Path
 from . import native_material_stage as stage

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Precompute only CPU-owned lobes in this same native shading invocation.
 // No other ray queues, arenas, film operations or native contexts are entered.
 void xpu2PrepareCpuLobes(uniform PbrTLState *uniform pbrTls,

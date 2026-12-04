@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Test DLL: execute the exact queue stress code behind a C ABI boundary.
 #define main xpu2QueueStressMain
 #include "native_queue_stress.cc"

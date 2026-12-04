@@ -1,6 +1,6 @@
 # Licensing and third-party notices
 
-Original XPU2 prototype code and documentation: copyright (c) 2026 Raphael Tobar, available under the [MIT License](LICENSE). Developed with AI assistance. MIT applies only to original contributions; it does not replace upstream rights, conditions, copyright notices, disclaimers, or patent terms.
+Original XPU2 code and documentation: copyright (c) 2026 Raphael Tobar, available under the [Apache License 2.0](LICENSE) from MoonRay for Modo 0.6 (the MIT License before). Developed with AI assistance. The license applies only to original contributions; it does not replace upstream rights, conditions, copyright notices, disclaimers, or patent terms.
 
 ## Code containing upstream contributions
 
@@ -13,7 +13,7 @@ Original XPU2 prototype code and documentation: copyright (c) 2026 Raphael Tobar
 - The single precision kernels of `expf`, `logf`, `sinf`, `cosf`, `tanf`, `atanf`, `asinf` and `acosf` in `sample_stream.h` (the elementary functions both lanes share) are Stephen L. Moshier's, from the Cephes Math Library 2.2 (`expf.c`, `logf.c`, `sinf.c`, `tanf.c`, `atanf.c`, `asinf.c`), copyright 1984-1995 Stephen L. Moshier, which its author lets anyone use freely.
 - Philox and its known-answer vectors in `sample_stream.h` / `sample_fixture.h` are adapted from Random123, copyright 2010–2011 D. E. Shaw Research, under BSD-3-Clause. See [RANDOM123_LICENSE.txt](RANDOM123_LICENSE.txt). Original scheduling, identity, Sobol integration and other additions do not remove those conditions.
 
-Keep these notices and license texts with redistributed source or binaries as their terms require. Source files containing upstream-derived code are not represented as exclusively MIT-licensed.
+Keep these notices and license texts with redistributed source or binaries as their terms require. Source files containing upstream-derived code keep their upstream notices beside their SPDX header.
 
 ## External dependencies
 

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private textured background service and existing spatial/planar regressions."""
 import argparse,json
 from pathlib import Path

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private scene-service adapter. Call only on its owning scene-service thread.
 // Renderers receive immutable RDLB files, never pointers into the mutable replica.
 #pragma once

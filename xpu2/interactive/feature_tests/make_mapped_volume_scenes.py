@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Heterogeneous BaseVolumes (bound attributes): make_mapped_volume_scenes.py <folder>. The emissive scenes' sphere
 volume over a floor beside a ball, its attenuation colour, intensity, diffuse colour, emission and anisotropy bound to
 noise maps; baked at the default, by divisions and by voxel size; on a subdivision sphere (its extinction maps at the

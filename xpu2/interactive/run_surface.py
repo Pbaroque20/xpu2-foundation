@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private CPU surface/sample-tree conformance against pinned MoonRay libraries."""
 import argparse,json,shlex,subprocess,sys
 from pathlib import Path

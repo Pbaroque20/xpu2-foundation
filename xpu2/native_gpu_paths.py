@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Strict copied-source hooks for owned native indirect GPU shading."""
 from pathlib import Path
 HERE=Path(__file__).resolve().parent

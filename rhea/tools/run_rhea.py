@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Run Rhea on a scene, write its films as PNGs and score them.
 
 run_rhea.py --engine <build_rhea output> --ptx-build <async build> --scene <scene.rdla> --output <new folder>

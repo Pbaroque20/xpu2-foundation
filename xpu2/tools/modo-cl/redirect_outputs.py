@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """redirect_outputs.py <scene.rdla> <out.rdla> <folder>: a copy of a live preview scene with every RenderOutput's file
 moved into <folder> (so a test never writes into the running Modo's session files)."""
 import re

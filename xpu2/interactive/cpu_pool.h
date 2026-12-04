@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private Windows persistent CPU workers. One feeder; bounded SPSC per worker.
 #pragma once
 #include "cpu_jobs.h"

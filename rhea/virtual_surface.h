@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhea's indexer: geometry, not shading (rhea/DESIGN.md, "Rhea's indexer").
 //
 // XPU2's indexer classifies a scene's objects by the shading families they need and seeds each cell on the device

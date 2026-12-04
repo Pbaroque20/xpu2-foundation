@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """The multi-device simulation app's own parts (xpu2/tools/simulate_devices.py): its cases, its realtime scene file and
 its verdicts. No session is started."""
 import importlib.util

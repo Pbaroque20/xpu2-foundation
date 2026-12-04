@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """XPU2's test scenes: MoonRay scenes every machine can make for itself, to render with MoonRay XPU and XPU2 and compare.
 
     make_test_suite.py <out folder> --moonray <MoonRay folder (oiiotool.exe)> [--samples 8]

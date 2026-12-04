@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Checks of rhea/delaunay.h: the triangulation of random, lattice and duplicated points, and the Bregman flips.
 // Prints one JSON line; exits non-zero on the first failed check.
 #include "delaunay.h"

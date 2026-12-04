@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The render outputs' files as MoonRay writes them (rndr/RenderOutputWriter.cc, ExrUtils.cc): a file each, a part each
 // of its images (multi-part EXR where parts are named), each output's channels in order with its own half or float
 // format, the part's compression (and DWA level), its metadata (exr_header_attributes), the display window the camera's

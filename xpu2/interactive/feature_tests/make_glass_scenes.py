@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Glass bias hunt: make_glass_scenes.py <folder>. The adaptive AOV scene uniform at 256 samples (pixel_samples 16),
 beauty alone, and variants: white transmission, no key light, no clamping, deeper paths, the glass ball alone."""
 import re

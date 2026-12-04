@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library, shared CPU/CUDA: MoonRay's hair lobes (shading/ispc/bsdf/hair: HairUtil,
 // HairState, BsdfHair, BsdfHairLobes, BsdfHairOneSampler, BsdfHairDiffuse). Derived from MoonRay Apache-2.0,
 // Copyright 2023-2024 DreamWorks Animation LLC. See MOONRAY_LICENSE.txt.

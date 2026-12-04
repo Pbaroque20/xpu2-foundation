@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library, shared CPU/CUDA: more of MoonRay's maps (moonshine dso/map and dso/normalmap,
 // moonray dso/map): AxisAngleMap, TransformNormalMap, TransformSpaceMap, RgbToLabMap, RandomMap, MultiChannelToFloatMap,
 // LayerMap and LayerMap_v2, HairMap, HairColumnMap, HairColorPresetsMap, ToonMap, CurvatureMap, WireframeMap,

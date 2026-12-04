@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Bounded owned numeric jobs. Native render state never enters this queue.
 #pragma once
 #include <array>

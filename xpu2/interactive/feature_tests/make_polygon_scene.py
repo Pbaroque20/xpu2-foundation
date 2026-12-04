@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """A scene of polygon meshes as Modo sends them, for comparing XPU2's split with MoonRay's:
 make_polygon_scene.py <out.rdla> <pixel samples> <output exr>.
 

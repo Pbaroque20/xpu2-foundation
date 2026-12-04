@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """catch_modo_crash.py [--launch]: attach the toolchain's gdb to the running Modo (or start Modo, then attach) and wait;
 on an access violation, write the call stack of the faulting thread and of every thread to
 test-results/xpu2-cl/modo-crash-<time>.log, then let Modo go on (a handled one) or crash as it would. Read only: it

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Opt-in bounded spin before sleeping for native GPU completion."""
 from pathlib import Path
 from . import native_integration_profile as base

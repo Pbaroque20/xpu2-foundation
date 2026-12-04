@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Motion blur test scenes: make_motion_scenes.py <folder>. A textured cube on a floor under a rect light: the camera
 moving (translation, rotation, zoom; perspective, orthographic, fisheye), the cube moving (its transform, a second
 vertex list, velocities, accelerations, Hermite), the shutter apart from the motion steps and biased, motion blur off

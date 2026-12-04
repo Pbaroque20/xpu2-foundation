@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Prospective exact-word gates and sampled CPU frame-cost accounting."""
 import csv
 import math

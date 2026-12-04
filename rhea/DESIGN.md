@@ -1655,3 +1655,106 @@ up to 1 + `progressiveCoverHold` (8) times where XPU2 has sampled little of the 
 `progressiveCover` (8) pixels from it each way at 1280 wide, scaled with the picture; a summed-area table), as
 (1 - its share)^2: XPU2 fades in across an area, and once the area is covered the blend is section 41's.
 `XPU2_SESSION_RHEA_PROGRESSIVE_COVER` (0: off) and `_COVER_HOLD`. Not measured by the harness (the user tested it).
+
+## 45. The vector look, its settling, and the outlines faded (2026-11-28 to 29)
+
+The user: "how can we get the radiance data look more like a vector gradient?"; highlights "eliminative instead of
+additive"; then "most of the colors look muddy and no real difference between them", "we need the shadows to look
+blurrier", "get brighter as surfaces move away", and "an intermediary step between rhea and unbiased xpu2 where rhea's
+vector slowly fades into what we similarly had with the radiance cache, and the unbiased fades in". Paper for missing
+data was tried and refused ("looks really bad"); a drag's first picture fading in was tried at 0.15 and 0.3 s and found
+"too intrusive" (`XPU2_SESSION_RHEA_DRAG_FADE_IN`, 0 by default).
+
+- **The diffuse light.** The kit's realtime scene has `/rhea_diffuse` (LPE `CD[DSG]*[<L.>O]`, rdla.py RHEA_OUTPUTS):
+  the store keeps section 35's diffuse light beside its cells.
+- **Each object one gradient** (`ObjectWarp::Options::vector`, `XPU2_SESSION_RHEA_DRAFT_VECTOR`, on; with outlines
+  or without): its light L(d) = c0 + c1 dx + c2 dy + c3 dz, fitted by least squares to its known nodes, refitted with
+  the nodes far off the first fit weighed less, the normal's terms damped, the sums eased from view to view (half the
+  last view's). d is the normal; for an object seen as it is, the mirror direction. Seen as it is: its albedo under
+  0.05, or its diffuse light under a quarter of its colour (glass, water, metal: MoonRay's albedo output for them is
+  near white, so their diffuse light over it came out black). An object is shaded one way, the way most of its nodes
+  are (`vectorDark`): by their own guess a few nodes of the sea with an albedo just over 0.05 took its near empty
+  diffuse gradient and came out black (479 nodes found by `XPU2_SESSION_RHEA_VECTOR_DEBUG`, a dump of the fine grid).
+  A gradient is held within the light its object was seen with, at least `vectorFloor` (0.35) of its mean; an object
+  with too little of its own takes its kind's gradient across the scene (object 0).
+- **Its colour**: the light as one grey (its luminance), its contrast (`vectorContrast`, 1.4) about the object's own
+  mean (about the view's made the glass dragon black), times the object's colour; saturation `vectorSaturation` (1.3);
+  glass and metal lifted to at least `vectorGlass` (0.75) of a white surface's light; bands where asked.
+- **Highlights**: where the store's colour rises above the gradient by `highlightFrom` (0.3) of the brighter of the
+  view's light and the gradient, the colour goes toward paper (`paper`, 1), from trusted nodes only (confidence over
+  a half): light taken away toward white, not added. A per-node reflection traced cost 128 ms a step and was dropped.
+- **Depth**: past the view's median depth surfaces lift toward paper (`vectorLift`, 0.6, whole at `lineFade` times the
+  median); the outlines fade out over the same span (`lineFade`, 3). The outlines are black at half opacity
+  (`lineOpacity`, `XPU2_SESSION_RHEA_DRAFT_OPACITY`).
+- **Blur**: a Gaussian over the fine grid's nodes (`vectorBlur`, sigma 3 nodes) on the colour over the albedo, within
+  an object, at about its depth (lifted depth within a tenth), not across a crease (`vectorBlurCrease`, 0.82) or a
+  line: shadows and highlights soften, textures and scales stay.
+- **Settling at rest** (`vectorMix`): after a move, Rhea's picture is drawn again at each tenth of
+  `XPU2_SESSION_RHEA_DRAFT_SETTLE` (3 s; it was 1) with more of the store's own colours, and the outlines less, while XPU2's
+  samples fade in over it (`XPU2_SESSION_RHEA_DRAFT_XPU2`, on); the next move starts from the vector look again.
+- **The outlines' preference** is told as each frame begins (draft.txt, written by the kit's persistent session at
+  each render), not as a setting XPU2 starts with: ticking it shows at the next picture.
+- **Measured** on the dragon test drag: the step's phase one about 50 ms, as before. The harness's error against
+  XPU2's reference does not apply to a stylised picture; pictures were judged instead.
+
+## 46. XPU2 all at once, and learning while the user drags (2026-11-29)
+
+- **XPU2's picture all at once** (the user: "since rhea has that 1 second radiance cache overlay, we can have the
+  unbiased render come all at once instead of progressive"; "at its first whole pass"; "during the 3 seconds when xpu2's
+  picture is able"). At rest, XPU2 renders from the camera's stop on; every picture shown is Rhea's (settling from the
+  vector look into the store's colours, now over 3 s: `XPU2_SESSION_RHEA_DRAFT_SETTLE`) until every pixel has XPU2's
+  samples, then XPU2's crossfades in over it in one go (`XPU2_SESSION_RHEA_WHOLE_FADE`, 0.3 s), during the settle or
+  after it, and refines in place. XPU2's samples and its frame's last picture are as before (XPU2's own, bit for bit);
+  only what is shown before the end changes. `XPU2_SESSION_RHEA_WHOLE=0`: section 41's blend as samples come.
+- **Learning while the user drags** (the user: "rhea learn as the user drags around the scene"; "xpu2 could still send
+  out radiance bounces only during drag and rhea will pick that up"; "the learning burst must be in areas that are not
+  learned"). A drag's step, its phase one on screen, held the card idle until the next command. There now, once a step,
+  a burst of XPU2's samples (`rheaLearnDrag`): only the step's pixels the store did not know or doubted past a half
+  (`Realtime::unknownSamples`, a pixel sample map: the others' tiles do nothing), at the ahead frames' samples a pixel,
+  despeckled and into coarser cells; never shown; for at most `XPU2_SESSION_RHEA_DRAG_LEARN_MS` (40) or until the next
+  command. Stopped by a command, its launches finish behind it and are harvested after the next step's phase one (as an
+  ahead frame's); stopped by its budget, drained and harvested at once. None where the step knew every pixel.
+  `XPU2_SESSION_RHEA_DRAG_LEARN=0`: off. Not measured yet (the harness run was stopped): the store's known share after a
+  drag and the steps' time with it on and off.
+
+## 47. XPU2's release as quick as XPU2 RT alone (2026-12-01)
+
+The user, from a tester: XPU2 RT alone reached its last picture sooner than Rhea; "on drag, the vectorized view is kept but
+on release the timing into unbiased would be as fast as normal xpu2 rt so the unbiased image fades in once it gets loaded.
+if it takes longer then the inbetween radiance cache that fades in between can fill that gap". With XPU2's picture all at
+once (section 46), nothing of Rhea's is done between XPU2's launches that XPU2 alone would not do:
+
+- **The store learns once**, from what XPU2 rendered when the frame ends or a move stops it, not at each pass or twice a
+  second (`XPU2_SESSION_RHEA_LEARN_DURING=1`: as before).
+- **The settle's re-warps stop** once XPU2's whole picture is in.
+- **Rhea's picture is made only while it is shown**: before XPU2's first whole pass and through the crossfade, not at each of
+  XPU2's pictures after.
+
+Drags are as before. Measuring it found the user's own environment set `XPU2_SESSION_RHEA_PROGRESSIVE=0` (and
+`_SPARSE=1`), leftover test switches that ran the older regions' fade (section 29) in his Modo and in every harness started
+from it; the first measurement (car 55.8 s against XPU2 alone 64.8 s, dragon 15.4 against 13.2) was of that path, not
+this one. Not yet measured on this path.
+
+## 48. Textures posterized in the vector look (2026-12-02)
+
+The user: "for rhea, i was thinking the user could see atleast some texture detail instead of a pure vector shape", then "a
+posterized 2d sdf preview during rhea". The vector look took each node's albedo from the CPU's simple material (one colour,
+or a texture bound straight to the diffuse colour), and only at the grid's nodes: a tiled floor or a decal was one flat tone.
+
+- **The bake** (`posterized.h`): a material's diffuse colour sampled over its surface coordinates by XPU2's own shading
+  (`CpuBackend::diffuseAt`: a hit on the material, its (s, t) replaced) at 128 x 128, reduced by k-means to at most 4
+  colours, and one signed distance field kept per colour at 64 x 64 (exact distances, Felzenszwalb's, at the 128 samples,
+  averaged down: edges to about a sixth of a texel). A lookup takes each field bilinearly; the highest is the region, blended
+  with the runner-up over the pixel's own footprint: hard edges magnified, no stair steps minified. Bake 0.1 s, a lookup
+  80 ns (`tools/posterized_test.cc`).
+- **When**: a material is met while shading (a seed hit kept), baked at the start of the next picture (two a picture at
+  most), forgotten when the plan changes. A material with one colour over its coordinates (no texture by them) is kept as
+  none and keeps its albedo as before.
+- **Nodes** take the posterized colour at their hit's (s, t) as their albedo (adaptive interpolated nodes at the corners'
+  interpolated (s, t)); the vector look multiplies it by its shade as before.
+- **Pixels between nodes** (the fine grid's smooth cells, one material): the posterized colour at the interpolated (s, t)
+  less the corners' albedo, times how much of an albedo the vector look shows there (`Node::gain`: the shade, less the
+  highlight's and the distance's lift toward paper, less the settling into the cache's colours), saturated as the vector look
+  is. A cell over a seam of its coordinates (spread over a quarter) keeps the nodes' colours.
+
+Switches: `XPU2_SESSION_RHEA_POSTER` (0: off), `_POSTER_SIZE` (64), `_POSTER_LEVELS` (4). Not yet seen in Modo.

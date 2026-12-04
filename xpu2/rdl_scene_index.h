@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Native RDL attributes -> owned indexed bytes -> a separate native SceneContext.
 // Capture/apply only while the native scene is quiescent on its coordinator.
 #pragma once

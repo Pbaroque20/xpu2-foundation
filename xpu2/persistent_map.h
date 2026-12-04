@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Immutable AVL map. Copies retain one root; edits copy only a logarithmic path.
 #pragma once
 #include <algorithm>

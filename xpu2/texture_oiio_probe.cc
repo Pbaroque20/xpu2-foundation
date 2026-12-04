@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Native OIIO tile/cache parity probe. GPU consumers copy bytes; no GPU sampler.
 #include "texture_oiio_loader.h"
 #include "texture_cuda_backend.h"

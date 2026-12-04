@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Owner-thread, bounded numeric prefetch. No native shader/arena pointer is retained.
 namespace xpu2::nativepath {
 struct WindowPacket {

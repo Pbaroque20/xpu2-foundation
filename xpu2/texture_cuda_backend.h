@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Isolated CUDA transfer backend. A native renderer must supply its own context/streams.
 #pragma once
 #include "texture_cache.h"

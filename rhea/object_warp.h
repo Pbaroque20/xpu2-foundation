@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhea's drag pictures from colours kept on the surfaces (rhea/DESIGN.md 30).
 //
 // The mesh gradient (mesh_warp.h, DESIGN.md 28) interpolates the last picture's colours in screen space: a turn to look
@@ -30,6 +32,14 @@
 #include "virtual_surface.h"
 #include "async_cpu.h"
 #include "rhea_store_core.h"
+#include "posterized.h"
+
+// The vector look's posterized textures (Options::poster), compiled out: nothing of them runs, no bake, no lookups
+// (the user, 2026-12-03: nothing posterized showed in the vector view; "comment out the posterized code ... so that
+// there isn't any unwanted computation"). Build with RHEA_POSTER=1 to have them again.
+#ifndef RHEA_POSTER
+#define RHEA_POSTER 0
+#endif
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -39,6 +49,8 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <memory>
+#include <mutex>
 #include <unordered_map>
 #include <vector>
 
@@ -689,6 +701,8 @@ public:
     // the last sending (cardChanges: whole, or the dirty pages of PageSlots slots each; then forgotten).
     const std::vector<xpu2::interactive::rheastore::Entry>& cardSlots() const { return light.slots; }
     const std::vector<xpu2::interactive::rheastore::Extra>& cardExtras() const { return light.extras; }
+    // Whether its cells keep the diffuse light (a picture with the /rhea_diffuse output learned): lookup's parts have it.
+    bool viewDependent() const { return !light.extras.empty(); }
     // The slope sums the card's lookups read (op.sparse; none otherwise).
     const std::vector<xpu2::interactive::rheastore::Grad>& cardGrads() const { return light.grads; }
     bool cardChanges(std::vector<std::pair<size_t, size_t>>& pages) {
@@ -1131,7 +1145,9 @@ public:
         // colour; what the store does not know a flat fill (the first look's colour under a soft light), not the fill from
         // around. lineSamples: a pixel's fixed places, lineSamples x lineSamples; lineApart: the rays' spacing, which is the
         // line's width (pixels; 0: one pixel a 1100 of width, one at least; it was MoonLightIPR's two, and the user found
-        // the lines too thick, 2026-11-28); lineColour: the ink (black).
+        // the lines too thick, 2026-11-28); lineColour: the ink (black: the user, 2026-11-28, tried a dark grey and wanted
+        // black back); lineFade: lines fade with distance, full up to the view's median depth, none at lineFade times it (the
+        // user: "when the outline moves away from the camera it should fade out"; 1 or less: no fade).
         bool draft = false;
         // The coarse first picture not shown where the store knows this share of it or more (the coarse nodes on a surface
         // or the environment, known with half confidence at least): the fine picture follows at once there, and the coarse
@@ -1141,6 +1157,46 @@ public:
         int lineSamples = 1;
         double lineApart = 0, lineCrease = 0.82, linePlane = 0.03;
         float lineColour[3] = {0, 0, 0};
+        double lineFade = 3.0;
+        // The lines' opacity (the user, 2026-11-28: "have the outlines be 50% percent transparent").
+        float lineOpacity = 0.5f;
+        // Rhea Draft's vector look (DESIGN.md 45; the user, 2026-11-28: "the radiance data look more like a vector
+        // gradient", "specular highlights eliminative instead of additive", "white as areas that have no data"): each
+        // object's light one smooth gradient over its normals (a first-order spherical-harmonic fit of its diffuse light
+        // over its albedo, the LPE /rhea_diffuse, no highlight in it), eased from view to view; its highlights (the
+        // reflectance the store learned times what is reflected toward this view) taking the colour toward paper; paper
+        // where the store has nothing. vectorBands: the gradient stepped (0: smooth); paper: the paper's light;
+        // highlightFrom: a highlight shows where the store's colour is this share over the gradient, whole at twice it.
+        bool vector = true;
+        int vectorBands = 0;
+        float paper = 1.0f;
+        double highlightFrom = 0.3;
+        // The user, 2026-11-28: "most of the colors look muddy and no real difference between them"; "have the similar
+        // behavior like the outlines but get brighter as surfaces move away". vectorContrast: the gradient's light (grey:
+        // its luminance, so the environment's tint no longer greys every object alike) raised to this power over the
+        // view's light; vectorSaturation: each colour pushed from its luminance by this; vectorLift: how far toward paper
+        // a surface goes at lineFade times the view's median depth (from none at the median).
+        double vectorContrast = 1.4, vectorSaturation = 1.3, vectorLift = 0.6;
+        // The user, 2026-11-28: "an intermediary step between rhea and unbiased xpu2 where rhea's vector slowly fades into
+        // what we similarly had with the radiance cache, and the unbiased fades in". 0: the vector look; 1: the store's own
+        // colours (and no lines). The session moves it from 0 to 1 at rest (XPU2_SESSION_RHEA_DRAFT_SETTLE), XPU2's samples
+        // fading in over it; a move starts again at 0.
+        float vectorMix = 0;
+        // The user, 2026-11-28: "we need the shadows to look blurrier", "same thing with specular highlights in vector. we
+        // can give shadows/specular a gaussian filtering". vectorBlur: a Gaussian's sigma over the vector look, in fine-grid
+        // nodes (0: none): its shading and highlights softened, within an object, at about its depth, stopped at lines.
+        double vectorBlur = 3.0;
+        double vectorBlurCrease = 0.82;
+        std::string vectorDebug;  // a file: the fine grid's nodes of each view written there (debugging the vector look)
+        double vectorFloor = 0.35;  // a gradient's least: this share of its object's mean light (no black patches)
+        // The vector look's textures posterized (posterized.h; the user, 2026-12-02: "a posterized 2d sdf preview during
+        // rhea"): each material's diffuse colour baked once over its surface coordinates into at most posterLevels
+        // colours with crisp edges (posterSize texels a side), taken at every node and, between nodes, at every pixel.
+        // posterPerStep: the materials baked in one picture's making at most (the rest in the next).
+        bool poster = true;
+        int posterSize = 64, posterLevels = 4, posterPerStep = 2;
+        bool vectorMaterialAlbedo = true;  // known nodes take the material's diffuse albedo, as fills do (vectorNode's colour)
+        double vectorGlass = 0.75;  // glass and metal lifted to this share of a white surface's light (vectorNode)  // the cosine between normals the blur does not cross (lineCrease's)
         int smoothPasses = 3;
         double smoothDepth = 0.02, smoothNormal = 32, smoothLight = 0.25, smoothFloor = 0.02;
         unsigned threads = 8;
@@ -1234,7 +1290,7 @@ public:
         if (cardStore && cardTrace && !store.op.albedo && !store.empty()) {
             xpu2::interactive::rheastore::View sv;
             store.cardView(sv);
-            sv.lookupUp = op.lookupUp, sv.angle = angle, sv.kind = int(nv.kind), sv.parts = op.specular ? 1 : 0;
+            sv.lookupUp = op.lookupUp, sv.angle = angle, sv.kind = int(nv.kind), sv.parts = op.specular || op.vector ? 1 : 0;
             for (int i = 0; i < 4; ++i)
                 for (int j = 0; j < 4; ++j) sv.toCamera[i][j] = nv.toCamera[i][j];
             const D3 f = nv.focal();
@@ -1273,10 +1329,18 @@ public:
                 lookedOnCard.fetch_add(1, std::memory_order_relaxed);
             } else
                 found = store.lookup(hit.point, nn, D3{ray.direction.x, ray.direction.y, ray.direction.z}, foot, o.rgb, o.conf, &up, op.lookupUp,
-                                     o.obj, op.specular || op.smooth ? &parts : nullptr);
+                                     o.obj, op.specular || op.smooth || op.draft || op.vector ? &parts : nullptr);
             o.known = found && (up <= 1 || (up <= op.trustUp && o.conf >= op.trust));
             if (found)
                 for (int ch = 0; ch < 3; ++ch) o.a[ch] = parts.albedo[ch];
+            // The vector look's albedo: the material's own diffuse one, as a fill takes below. The store's is the render's
+            // albedo, its specular lobes too: a glossy floor's known nodes came out brighter than its unknown ones beside
+            // them, a staircase along the store's cells (the coffee maker's floor, 2026-11-29).
+            if (found && op.vector && op.vectorMaterialAlbedo) {
+                surface::Lambert l{};
+                backend.material(hit, ray, l);
+                o.a[0] = l.albedo.x, o.a[1] = l.albedo.y, o.a[2] = l.albedo.z;
+            }
             // The specular light made again for this view: the reflectance the cells saw times the light reflected now.
             if (found && op.specular && parts.share >= op.specShare && scene.plan) {
                 const double spec = parts.specular[0] + parts.specular[1] + parts.specular[2];
@@ -1291,6 +1355,13 @@ public:
                     }
                     specularMade.fetch_add(1, std::memory_order_relaxed);
                 }
+            }
+            for (int ch = 0; ch < 3; ++ch) o.raw[ch] = o.rgb[ch];
+            // The vector look's diffuse light (the LPE /rhea_diffuse the cells keep), and the ray's direction.
+            if (op.vector) {
+                o.d[0] = ray.direction.x, o.d[1] = ray.direction.y, o.d[2] = ray.direction.z;
+                if (found && store.viewDependent())
+                    for (int ch = 0; ch < 3; ++ch) o.dif[ch] = parts.diffuse[ch];
             }
             o.weight = o.known ? 1.0f : found ? float(0.25 * std::max(0.0f, o.conf) / (1.0 + std::max(0, up - op.trustUp))) : 0.0f;
             if ((!found && firstLook) || (op.draft && !o.known)) {
@@ -1333,6 +1404,9 @@ public:
                 }
                 looked.fetch_add(1, std::memory_order_relaxed);
             }
+#if RHEA_POSTER
+            if (op.vector && op.poster) posterAt(scene, backend, ray, hit, o);
+#endif
         };
         // Rays through raster places (x, y), each node shaded: four at a time where packets may be used. Adds the rays and
         // those the store had nothing for to the counts (once a row: one atomic each, not one a ray).
@@ -1540,6 +1614,9 @@ public:
             if (sw > 0)
                 for (int ch = 0; ch < 3; ++ch) p.rgb[ch] = float(rgb[ch] / sw);
             p.conf = sw > 0 ? float(conf / sw) : 0.0f;
+#if RHEA_POSTER
+            if (op.vector && op.poster && sw > 0) posterPixel(c, wt, g.step, p);
+#endif
             p.w = best >= 0 && c[best]->kind == 1 ? c[best]->w : -1.0;
             p.depth = best >= 0 && c[best]->kind == 1 ? c[best]->depth : 0.0f;
             if (smoothOut) {
@@ -1567,10 +1644,15 @@ public:
             stageSeconds += since(t);
             return go;
         };
+        // The textures of materials the last picture met, posterized (Options::poster), before any node is shaded.
+#if RHEA_POSTER
+        posterBake(scene, threads);
+#endif
         // The coarse grid over the whole picture: the first picture.
         auto t0 = Clock::now();
         layGrid(coarse, S, w, h);
         trace(coarse, 0.0, 1e30);
+        if (op.vector) vectorGrid(coarse, threads);
         coarseRaySeconds = since(t0);
         t0 = Clock::now();
         outside.resize(n);
@@ -1706,6 +1788,31 @@ public:
                         o.w = w, o.depth = float(depth), o.conf = float(conf), o.weight = float(weight);
                         o.kind = c[0]->kind, o.known = known, o.obj = c[0]->obj;
                         for (int ch = 0; ch < 3; ++ch) o.n[ch] = c[0]->n[ch];
+                        if (op.vector) {
+                            // The vector look's parts between the corners (its gradient follows the normal: interpolated).
+                            double raw[3] = {0, 0, 0}, dif[3] = {0, 0, 0}, nn[3] = {0, 0, 0}, dd[3] = {0, 0, 0};
+                            bool difAll = true, fill = false;
+                            for (int q = 0; q < 4; ++q) {
+                                for (int ch = 0; ch < 3; ++ch)
+                                    raw[ch] += wt[q] * c[q]->raw[ch], dif[ch] += wt[q] * c[q]->dif[ch], nn[ch] += wt[q] * c[q]->n[ch],
+                                    dd[ch] += wt[q] * c[q]->d[ch];
+                                difAll = difAll && c[q]->dif[0] >= 0, fill = fill || c[q]->fill;
+                            }
+                            for (int ch = 0; ch < 3; ++ch)
+                                o.raw[ch] = float(raw[ch]), o.dif[ch] = difAll ? float(dif[ch]) : -1.0f, o.n[ch] = float(nn[ch]), o.d[ch] = float(dd[ch]);
+                            o.fill = fill;
+#if RHEA_POSTER
+                            // The posterized texture at the surface coordinates between the corners (one material).
+                            bool one = c[0]->mat != 0;
+                            for (int q = 1; q < 4 && one; ++q) one = c[q]->mat == c[0]->mat && c[q]->obj == c[0]->obj;
+                            for (int q = 0; q < 4; ++q) o.st[0] += float(wt[q] * c[q]->st[0]), o.st[1] += float(wt[q] * c[q]->st[1]);
+                            if (const Posterized* poster = one ? posterOf(c[0]->mat) : nullptr) {
+                                const auto here = poster->at(o.st[0], o.st[1]);
+                                for (int ch = 0; ch < 3; ++ch) o.pa[ch] = here[ch];
+                                o.mat = c[0]->mat;
+                            }
+#endif
+                        }
                         node(i, j) = o;
                         setAt(i, j) = 2;
                         ++made;
@@ -1777,8 +1884,11 @@ public:
             const auto t = Clock::now();
             fillNodes(fine, op.fillDepth, op.objectEdges);
             fillSeconds += since(t);
-            if (op.draft) lightFills(fine);
-            if (op.smooth || op.draft) smoothGrid(fine, threads);
+            if (op.draft || op.vector) lightFills(fine);  // (the vector look's light of the view: draftLight_)
+            if (op.vector) {
+                vectorGrid(fine, threads);
+                vectorBlurGrid(fine, threads);
+            } else if (op.smooth || op.draft) smoothGrid(fine, threads);
         };
         // The fine grid ring by ring, rings of equal area out to the picture's corners: each ring's pixels from the fine
         // grid (a ray a pixel in a cell its corners are not one smooth surface of, those rays a row's together), its outer
@@ -1795,7 +1905,13 @@ public:
             const double to = last ? reach : reach * std::sqrt(double(k) / rings);
             t0 = Clock::now();
             if (adaptiveNow) adaptiveFine();  // one ring: the whole fine grid, coarse to fine
-            else trace(fine, tracedTo, to);
+            else {
+                trace(fine, tracedTo, to);
+                if (op.vector) {
+                    vectorGrid(fine, threads, last);
+                    if (last) vectorBlurGrid(fine, threads);
+                }
+            }
             ringRaySeconds += since(t0);
             t0 = Clock::now();
             tracedTo = to;
@@ -1831,11 +1947,12 @@ public:
                 const unsigned y = unsigned(yy);
                 const std::vector<unsigned>& edges = edgeX_[y];
                 if (!edges.empty()) {
-                    const std::vector<Node>& own = edgeNodes_[y];
+                    std::vector<Node>& own = edgeNodes_[y];
                     for (size_t e = 0; e < edges.size(); ++e) {
                         const unsigned x = edges[e];
                         Pixel& p = inner[size_t(y) * w + x];
-                        const Node& o = own[e];
+                        Node& o = own[e];
+                        if (op.vector) vectorNode(o);
                         if (o.kind != 1 && o.kind != 2) continue;
                         if (o.known) {
                             for (int ch = 0; ch < 3; ++ch) p.rgb[ch] = o.rgb[ch];
@@ -1882,14 +1999,34 @@ public:
             validTo = valid;
             ++stages;
             // The finished picture's silhouettes smoothed (the rings before it are on screen for a moment only).
-            if (last && op.draft && lines.size() == n)
+            if (last && op.draft && lines.size() == n) {
+                // The view's median depth (of the pixels on a surface, every 16th), the lines faded beyond it.
+                float near = 0, span = 0;
+                if (op.lineFade > 1 && outDepth.size() == n) {
+                    std::vector<float> depths;
+                    depths.reserve(n / 16 + 1);
+                    for (size_t i = 0; i < n; i += 16)
+                        if (outDepth[i] > 0 && std::isfinite(outDepth[i])) depths.push_back(outDepth[i]);
+                    if (!depths.empty()) {
+                        std::nth_element(depths.begin(), depths.begin() + depths.size() / 2, depths.end());
+                        near = depths[depths.size() / 2];
+                        span = float((op.lineFade - 1) * near);
+                    }
+                }
                 parallel(threads, h, [&](size_t y) {
                     for (size_t i = y * w; i < (y + 1) * w; ++i) {
-                        const float a = lines[i];
+                        float a = lines[i];
+                        // Greying with distance in the radiance cache's look; the vector gradient's outlines stay at full
+                        // strength (Preferences: Rhea style, the user, 2026-12-03).
+                        if (a > 0 && span > 0 && !op.vector && outDepth[i] > near)
+                            a *= std::clamp(1.0f - (outDepth[i] - near) / span, 0.0f, 1.0f);
+                        if (op.vector) a *= 1.0f - std::clamp(op.vectorMix, 0.0f, 1.0f);  // fading with the vector look
+                        a *= std::clamp(op.lineOpacity, 0.0f, 1.0f);
                         if (a > 0)
                             for (int ch = 0; ch < 3; ++ch) color[i * 3 + ch] += a * (op.lineColour[ch] - color[i * 3 + ch]);
                     }
                 });
+            }
             if (last && op.antialias) {
                 t0 = Clock::now();
                 Fxaa{}.apply(color, w, h, threads);
@@ -1914,6 +2051,17 @@ private:
         float a[3] = {0, 0, 0};  // the cells' albedo at it (the smoothing's demodulation; 0: none)
         bool fill = false;       // its colour the first look's (the store had none): Rhea Draft lights it as the view's light
         bool fillLit = false;    // that light laid on it already (where it was made)
+        float raw[3] = {0, 0, 0};     // its colour as the store gave it (the vector look's fit reads it, the picture not)
+        float dif[3] = {-1, -1, -1};  // the store's diffuse light at it (the LPE /rhea_diffuse; -1: none)
+        float d[3] = {0, 0, 0};       // its ray's direction (the vector look's mirror direction)
+        float st[2] = {0, 0};         // its hit's surface coordinates (the posterized texture's; Options::poster)
+        std::uint32_t mat = 0;        // its material plus one where its albedo is the posterized texture's (0: none)
+        float gain = 0;               // how much of a change in its albedo its vector look colour shows (vectorNode)
+        // The posterized texture's colour there (Options::poster, where mat): the vector view's colour alone. Its albedo
+        // (a), by which Rhea's light is taken apart and put back together, stays the surface's own: written over it, the
+        // posterized colours went into Rhea's own picture after the vector view, in dark blocks where the texture's
+        // bake missed (the user, 2026-12-03, a Hyundai scene: "applied on the radiance cache itself").
+        float pa[3] = {0, 0, 0};
     };
     struct Pixel {
         float rgb[3] = {0, 0, 0};
@@ -2083,6 +2231,467 @@ private:
             }
         });
         smoothSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+    }
+    // Rhea Draft's vector look (Options::vector, DESIGN.md 45). Each object's gradient: its light L(n) = c0 + c1 nx + c2 ny
+    // + c3 nz (each channel; n the surface's normal, or the mirror direction where it is seen as it is), fitted by least squares to its nodes' diffuse light over their albedo
+    // (an object with next to no diffuse colour, glass or metal, to its colour as the store gave it, kept as it is: no
+    // albedo times it), then once more with the nodes far off the first fit weighed less; the sums eased from view to view
+    // (half the last view's), so a drag's new surfaces add to the gradient and it does not jump.
+    struct VectorSums { double A[4][4] = {}; double b[3][4] = {}; double n = 0, albedo = 0, lo = 1e30, hi = 0; };
+    std::unordered_map<std::uint64_t, VectorSums> vectorSums_;
+    std::unordered_map<std::uint64_t, std::array<float, 15>> vectorFit_;  // 12: its nodes' mean albedo; 13, 14: its light's least and most seen
+    float vectorNear_ = 0;  // the view's median surface depth (vectorGrid's), where the lift toward paper starts
+    static std::uint64_t vectorKey(std::uint32_t obj, bool dark) { return (std::uint64_t(obj) << 1) | (dark ? 1u : 0u); }
+    static float lum3(const float* c) { return 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2]; }
+    // A node whose look is its reflection or its transmission, not its diffuse light: next to no albedo (black paint), or
+    // a diffuse light under a quarter of its colour (glass, water and metal, whose albedo output MoonRay makes near white:
+    // their diffuse light over it came out black, the dragon's glass). Fitted to its colour as the store gave it.
+    static bool seenAsIs(const Node& o) {
+        if (lum3(o.a) < 0.05f) return true;
+        return o.dif[0] >= 0 && lum3(o.dif) < 0.25f * lum3(o.raw);
+    }
+    // The direction a node's gradient is over: its normal; for a node seen as it is, the mirror direction (the view's ray
+    // reflected about the normal: a mirror's colour is what it reflects, so water's sky, brighter toward grazing, is its
+    // gradient, not a highlight over it). False where there is none.
+    static bool vectorDirection(const Node& o, bool asIs, double out[3]) {
+        const double l = std::sqrt(double(o.n[0]) * o.n[0] + double(o.n[1]) * o.n[1] + double(o.n[2]) * o.n[2]);
+        if (!(l > 0)) return false;
+        double n[3] = {o.n[0] / l, o.n[1] / l, o.n[2] / l};
+        const double dl = std::sqrt(double(o.d[0]) * o.d[0] + double(o.d[1]) * o.d[1] + double(o.d[2]) * o.d[2]);
+        if (!asIs || !(dl > 0)) {
+            for (int k = 0; k < 3; ++k) out[k] = n[k];
+            return true;
+        }
+        const double d[3] = {o.d[0] / dl, o.d[1] / dl, o.d[2] / dl};
+        const double dn = d[0] * n[0] + d[1] * n[1] + d[2] * n[2];
+        for (int k = 0; k < 3; ++k) out[k] = d[k] - 2 * dn * n[k];
+        return true;
+    }
+    // The way a node is shaded: its object's (the way most of the object's nodes are), else its own guess (seenAsIs).
+    bool vectorDark(const Node& o) const {
+        if (o.obj) {
+            const auto a = vectorSums_.find(vectorKey(o.obj, false)), b = vectorSums_.find(vectorKey(o.obj, true));
+            const double na = a != vectorSums_.end() ? a->second.n : 0.0, nb = b != vectorSums_.end() ? b->second.n : 0.0;
+            if (na > 0 || nb > 0) return nb > na;
+        }
+        return seenAsIs(o);
+    }
+    // A node's sample for the fit: its key, value and direction; false where it is none (not a known surface, a fill).
+    bool vectorSample(const Node& o, std::uint64_t& key, float v[3], double nn[3]) const {
+        if (o.kind != 1 || !o.known || o.fill || o.obj == 0) return false;
+        const bool dark = seenAsIs(o);
+        if (!vectorDirection(o, dark, nn)) return false;
+        key = vectorKey(o.obj, dark);
+        for (int ch = 0; ch < 3; ++ch) {
+            const float light = o.dif[0] >= 0 ? o.dif[ch] : o.raw[ch];
+            v[ch] = dark ? o.raw[ch] : light / std::max(0.02f, o.a[ch]);
+            if (!std::isfinite(v[ch])) return false;
+        }
+        return true;
+    }
+    static bool solve4(const double A[4][4], const double b[4], double x[4]) {
+        double M[4][5];
+        for (int r = 0; r < 4; ++r) {
+            for (int c = 0; c < 4; ++c) M[r][c] = A[r][c];
+            M[r][4] = b[r];
+        }
+        for (int c = 0; c < 4; ++c) {
+            int best = c;
+            for (int r = c + 1; r < 4; ++r)
+                if (std::fabs(M[r][c]) > std::fabs(M[best][c])) best = r;
+            if (!(std::fabs(M[best][c]) > 1e-12)) return false;
+            if (best != c)
+                for (int k = 0; k < 5; ++k) std::swap(M[c][k], M[best][k]);
+            for (int r = 0; r < 4; ++r) {
+                if (r == c) continue;
+                const double f = M[r][c] / M[c][c];
+                for (int k = c; k < 5; ++k) M[r][k] -= f * M[c][k];
+            }
+        }
+        for (int r = 0; r < 4; ++r) x[r] = M[r][4] / M[r][r];
+        return true;
+    }
+    // The sums' fit, damped: the normal's terms held toward none where few normals were seen (a face seen from one side
+    // only would tilt the gradient past what it showed).
+    static bool vectorSolve(const VectorSums& s, std::array<float, 15>& out) {
+        if (s.n < 6) return false;
+        double A[4][4];
+        for (int r = 0; r < 4; ++r)
+            for (int c = 0; c < 4; ++c) A[r][c] = s.A[r][c] + (r == c ? (r ? 0.05 : 1e-4) * s.n : 0.0);
+        for (int ch = 0; ch < 3; ++ch) {
+            double b[4], x[4];
+            for (int k = 0; k < 4; ++k) b[k] = s.b[ch][k];
+            if (!solve4(A, b, x)) return false;
+            for (int k = 0; k < 4; ++k) out[ch * 4 + k] = float(x[k]);
+        }
+        out[12] = float(s.albedo / s.n);
+        out[13] = float(s.lo < s.hi ? s.lo : 0.0), out[14] = float(s.hi);
+        return true;
+    }
+    void vectorFit(const Grid& g) {
+        std::unordered_map<std::uint64_t, VectorSums> now;
+        for (int pass = 0; pass < 2; ++pass) {
+            std::unordered_map<std::uint64_t, VectorSums> sums;
+            for (const Node& o : g.nodes) {
+                std::uint64_t key;
+                float v[3];
+                double nn[3];
+                if (!vectorSample(o, key, v, nn)) continue;
+                const double basis[4] = {1, nn[0], nn[1], nn[2]};
+                double w = std::clamp(double(o.conf), 0.25, 1.0);
+                if (pass == 1) {
+                    // Far off the first fit (a reflection the diffuse light still had, a cell's stray colour): weighed less.
+                    const auto it = vectorFit_.find(key);
+                    if (it != vectorFit_.end()) {
+                        double r = 0, m = 0;
+                        for (int ch = 0; ch < 3; ++ch) {
+                            const float* c = &it->second[ch * 4];
+                            const double f = c[0] + c[1] * nn[0] + c[2] * nn[1] + c[3] * nn[2];
+                            r += std::fabs(v[ch] - f), m += std::fabs(f);
+                        }
+                        const double scale = 0.3 * std::max(m, 0.03);
+                        w /= 1.0 + (r / scale) * (r / scale);
+                    }
+                }
+                // Into its object's sums, and its kind's across the scene (object 0): an object with too little of its
+                // own (a piece of the sea seen at its edge) takes that, not its raw colour (the user's black patches).
+                for (const std::uint64_t into : {key, vectorKey(0, (key & 1u) != 0)}) {
+                VectorSums& s = sums[into];
+                for (int r = 0; r < 4; ++r) {
+                    for (int c = 0; c < 4; ++c) s.A[r][c] += w * basis[r] * basis[c];
+                    for (int ch = 0; ch < 3; ++ch) s.b[ch][r] += w * basis[r] * v[ch];
+                }
+                s.n += w, s.albedo += w * lum3(o.a);
+                // The light's range seen (its luminance, from the samples near the fit): the gradient is held within it.
+                if (pass == 1 && w >= 0.125) {
+                    const double y = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+                    s.lo = std::min(s.lo, y), s.hi = std::max(s.hi, y);
+                }
+                }
+            }
+            for (auto& [key, s] : sums) {
+                VectorSums all = s;
+                const auto old = vectorSums_.find(key);
+                if (old != vectorSums_.end()) {
+                    for (int r = 0; r < 4; ++r) {
+                        for (int c = 0; c < 4; ++c) all.A[r][c] += 0.5 * old->second.A[r][c];
+                        for (int ch = 0; ch < 3; ++ch) all.b[ch][r] += 0.5 * old->second.b[ch][r];
+                    }
+                    all.n += 0.5 * old->second.n, all.albedo += 0.5 * old->second.albedo;
+                    all.lo = std::min(all.lo, old->second.lo), all.hi = std::max(all.hi, old->second.hi);
+                }
+                std::array<float, 15> fit;
+                if (vectorSolve(all, fit)) vectorFit_[key] = fit;
+                if (pass == 1) now[key] = all;
+            }
+        }
+        for (auto& [key, s] : now) vectorSums_[key] = s;
+    }
+    // The posterized textures (Options::poster): each material's, baked from a hit on it (posterSeeds_, met while shading;
+    // baked at the start of the next picture, posterBake) and kept while the scene's plan is the same. A material whose
+    // bake gave one colour (no texture by its surface coordinates) or failed is kept as none (a null).
+    struct PosterSeed {
+        resume::Hit hit;
+        surface::Ray ray;
+    };
+    std::unordered_map<std::uint32_t, std::shared_ptr<const Posterized>> posters_;
+    std::unordered_map<std::uint32_t, PosterSeed> posterSeeds_;
+    std::shared_ptr<std::mutex> posterMutex_ = std::make_shared<std::mutex>();  // (shared: the warp stays copyable)
+    const void* posterPlan_ = nullptr;
+    double posterSeconds = 0;  // the last picture's baking
+    const Posterized* posterOf(std::uint32_t mat) const {
+        if (!mat) return nullptr;
+        const auto it = posters_.find(mat - 1);
+        return it == posters_.end() ? nullptr : it->second.get();
+    }
+    // A surface node's surface coordinates, and its albedo the posterized texture's there where its material has one;
+    // a material not baked yet kept as a seed for the next picture.
+    void posterAt(const async::CpuScene& scene, const async::CpuBackend& backend, const surface::Ray& ray, const resume::Hit& hit, Node& o) {
+        if (!scene.plan || hit.geom >= scene.plan->meshes.size()) return;
+        const std::uint32_t m = scene.plan->meshes[hit.geom].material;
+        const auto it = posters_.find(m);
+        if (it == posters_.end()) {
+            std::lock_guard<std::mutex> lock(*posterMutex_);
+            if (posterSeeds_.size() < 1024) posterSeeds_.emplace(m, PosterSeed{hit, ray});
+            return;
+        }
+        if (!it->second) return;  // no texture by its surface coordinates: its albedo as it was
+        xpu2::interactive::shade::State st{};
+        if (!backend.surfaceState(hit, ray, st)) return;
+        o.st[0] = st.s, o.st[1] = st.t;
+        const auto c = it->second->at(st.s, st.t);
+        for (int ch = 0; ch < 3; ++ch) o.pa[ch] = c[ch];
+        o.mat = m + 1;
+    }
+    // The materials met in the last picture baked (posterPerStep at most), their colours sampled by XPU2's own shading
+    // (async::CpuBackend::diffuseAt) at twice posterSize a side, in parallel; all forgotten when the plan changes.
+    void posterBake(const async::CpuScene& scene, unsigned threads) {
+        posterSeconds = 0;
+        if (!op.vector || !op.poster || !scene.plan) return;
+        const void* plan = scene.plan.get();
+        if (plan != posterPlan_) posters_.clear(), posterSeeds_.clear(), posterPlan_ = plan;
+        const auto began = std::chrono::steady_clock::now();
+        for (int left = std::max(1, op.posterPerStep); left > 0 && !posterSeeds_.empty(); --left) {
+            const auto first = posterSeeds_.begin();
+            const std::uint32_t m = first->first;
+            const PosterSeed seed = first->second;
+            posterSeeds_.erase(first);
+            if (posters_.count(m)) continue;
+            const int size = std::clamp(op.posterSize, 8, 512), fine = 2 * size;
+            std::vector<std::array<float, 3>> samples(size_t(fine) * fine);
+            std::atomic<bool> failed{false};
+            parallel(threads, size_t(fine), [&](size_t j) {
+                async::CpuBackend backend{scene};
+                for (int i = 0; i < fine && !failed.load(std::memory_order_relaxed); ++i) {
+                    float rgb[3];
+                    if (!backend.diffuseAt(seed.hit, seed.ray, float((i + 0.5) / fine), float((j + 0.5) / fine), 1.0f / float(fine), rgb)) {
+                        failed = true;
+                        return;
+                    }
+                    samples[j * fine + i] = {rgb[0], rgb[1], rgb[2]};
+                }
+            });
+            if (failed) {
+                posters_[m] = nullptr;
+                continue;
+            }
+            // The bake samples at its fine texels' middles, as these were taken.
+            auto colour = [&](double u, double v) {
+                const int i = std::clamp(int(u * fine), 0, fine - 1), j = std::clamp(int(v * fine), 0, fine - 1);
+                return samples[size_t(j) * fine + i];
+            };
+            Posterized baked = Posterized::bake(colour, size, op.posterLevels);
+            posters_[m] = baked.levels > 1 ? std::make_shared<const Posterized>(std::move(baked)) : nullptr;
+        }
+        posterSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+    }
+    // A pixel between grid nodes (sample): the posterized texture's change from the corners' albedo there, as much as
+    // their vector look shows (gain), the cell one surface of one material whose surface coordinates are near together.
+    void posterPixel(const std::array<const Node*, 4>& c, const double wt[4], unsigned step, Pixel& p) const {
+        const std::uint32_t mat = c[0]->mat;
+        if (!mat) return;
+        for (int k = 1; k < 4; ++k)
+            if (c[k]->kind != 1 || c[k]->mat != mat || c[k]->obj != c[0]->obj) return;
+        const Posterized* poster = posterOf(mat);
+        if (!poster) return;
+        double s = 0, t = 0, gain = 0, a[3] = {0, 0, 0};
+        float slo = c[0]->st[0], shi = slo, tlo = c[0]->st[1], thi = tlo;
+        for (int k = 0; k < 4; ++k) {
+            s += wt[k] * c[k]->st[0], t += wt[k] * c[k]->st[1], gain += wt[k] * c[k]->gain;
+            for (int ch = 0; ch < 3; ++ch) a[ch] += wt[k] * c[k]->pa[ch];
+            slo = std::min(slo, c[k]->st[0]), shi = std::max(shi, c[k]->st[0]), tlo = std::min(tlo, c[k]->st[1]), thi = std::max(thi, c[k]->st[1]);
+        }
+        // A cell across a seam of its surface coordinates (or the texture repeating many times in it): the nodes' own.
+        const double spread = std::max(shi - slo, thi - tlo);
+        if (!(gain > 0) || spread > 0.25) return;
+        const auto here = poster->at(s, t, spread / std::max(1u, step));
+        double d[3];
+        for (int ch = 0; ch < 3; ++ch) d[ch] = here[ch] - a[ch];
+        const double y = 0.2126 * d[0] + 0.7152 * d[1] + 0.0722 * d[2], sat = std::clamp(op.vectorSaturation, 0.0, 3.0);
+        for (int ch = 0; ch < 3; ++ch) p.rgb[ch] = std::max(0.0f, float(p.rgb[ch] + gain * (y + sat * (d[ch] - y))));
+    }
+    // A node's colour in the vector look, from its parts (the same each time it is asked: a node copied from the coarse
+    // grid to the fine one is made again from them, not from the colour it was given).
+    void vectorNode(Node& o) const {
+        const float paper = op.paper;
+        o.gain = 0.0f;
+        if (o.kind == 2) {
+            return;
+        }
+        if (o.kind != 1) return;
+        const bool none = o.fill || (!o.known && o.weight <= 0);
+        const bool dark = vectorDark(o);
+        // (vectorDark: an object is shaded one way, the way most of its nodes are. By its own guess a node of the sea with
+        // an albedo just over 0.05 and no diffuse light took the sea's near empty diffuse gradient times that albedo, near
+        // black: the user's black patches, found 2026-11-28 by the node dump, 479 nodes, all the sea's.)
+        auto it = o.obj ? vectorFit_.find(vectorKey(o.obj, dark)) : vectorFit_.end();
+        if (it == vectorFit_.end() && o.obj) it = vectorFit_.find(vectorKey(0, dark));  // its kind's, across the scene
+        // No gradient for its object yet: the colour it was given (the store's, or Rhea Draft's lit fill), as before the
+        // vector look. A fill on an object that has one takes it (the user, 2026-11-28: paper where there was no data
+        // "looks really bad"; the gradients kept).
+        if (it == vectorFit_.end()) return;
+        // The radiance cache's own colour here (vectorMix's other end): the store's, or the fill it was given.
+        float cache[3];
+        for (int ch = 0; ch < 3; ++ch) cache[ch] = none ? o.rgb[ch] : o.raw[ch];
+        double nn[3] = {0, 0, 0};
+        vectorDirection(o, dark, nn);
+        float L[3];
+        for (int ch = 0; ch < 3; ++ch) {
+            const float* c = &it->second[ch * 4];
+            L[ch] = std::max(0.0f, float(c[0] + c[1] * nn[0] + c[2] * nn[1] + c[3] * nn[2]));
+        }
+        // Held within the light the object was seen with: a direction the store never saw (the sea near the camera, seen
+        // steeply) took the straight fit past its data, below nothing (black patches) or far over (white blocks).
+        {
+            // The least is at least a third of its mean light: the sea's darkest sample was near nothing, and its fit ran
+            // to nothing where its pieces face the camera steeply (the user's black patches stayed with the range alone).
+            const float cmy[3] = {it->second[0], it->second[4], it->second[8]};
+            const float floorY = float(op.vectorFloor) * std::max(0.0f, lum3(cmy));
+            const float lo = std::max(it->second[13], floorY), hi = std::max(it->second[14], lo), y0 = lum3(L);
+            if (hi > 0) {
+                const float yc = std::clamp(y0, lo, hi);
+                if (y0 > 1e-6f) {
+                    for (int ch = 0; ch < 3; ++ch) L[ch] *= yc / y0;
+                } else {
+                    const float cm0[3] = {it->second[0], it->second[4], it->second[8]};
+                    const float ym = std::max(1e-6f, lum3(cm0));
+                    for (int ch = 0; ch < 3; ++ch) L[ch] = std::max(0.0f, cm0[ch]) * yc / ym;
+                }
+            }
+        }
+        const float ref = std::max(0.05f, lum3(draftLight_));
+        // The light as one grey (its luminance), with more contrast about the view's light; stepped where asked.
+        // The contrast about the object's own mean light (its gradient's constant term), not the view's: a dark object
+        // (the glass dragon) keeps its brightness and only its range grows.
+        const float y = lum3(L);
+        const float cm[3] = {it->second[0], it->second[4], it->second[8]};
+        const float mean = std::max(1e-4f, lum3(cm)) / ref;
+        float t = y > 1e-6f ? y / ref : 0.0f;
+        t = mean * std::pow(t / mean, float(std::clamp(op.vectorContrast, 0.25, 4.0)));
+        // Glass and metal (seen as they are, a bright albedo): lifted to at least vectorGlass of what a white surface of
+        // their albedo shows in the view's light (the user: the refractive dragon "would look brighter with light").
+        if (dark && it->second[12] >= 0.3f) {
+            const float floor = float(op.vectorGlass) * it->second[12];
+            if (mean < floor) t *= floor / mean;
+        }
+        if (op.vectorBands > 0) t = std::ceil(t * float(op.vectorBands)) / float(op.vectorBands);
+        const float shade = t * ref;
+        float keep = 1.0f;  // the share of the albedo's colour left after the highlight's and the distance's lift toward paper
+        // An object seen as it is keeps the colour of what it shows (its gradient's hue); any other its own colour.
+        for (int ch = 0; ch < 3; ++ch) o.rgb[ch] = dark ? (y > 1e-6f ? L[ch] / y : 1.0f) * shade : std::max(0.0f, o.mat ? o.pa[ch] : o.a[ch]) * shade;
+        const float s = float(std::clamp(op.vectorSaturation, 0.0, 3.0)), yy = lum3(o.rgb);
+        for (int ch = 0; ch < 3; ++ch) o.rgb[ch] = std::max(0.0f, yy + s * (o.rgb[ch] - yy));
+        // The highlight: where the store's colour (the facing it was seen from, highlights and reflections in it) rises
+        // above the object's gradient, by highlightFrom of the brighter of the view's light and the gradient there, the
+        // colour goes toward paper (whole at that share again), not light added over it. A mirror's even reflection is in
+        // its gradient (seenAsIs), so only its glints are.
+        // Only trusted data (half confidence or more, weighed by it): coarse cells' colours made blocky white patches.
+        const float trust = o.known ? std::clamp((o.conf - 0.5f) / 0.5f, 0.0f, 1.0f) : 0.0f;
+        const float over = none ? 0.0f : trust * (lum3(o.raw) - lum3(o.rgb));
+        if (over > 0) {
+            const double from = std::clamp(op.highlightFrom, 0.01, 4.0);
+            const double u = std::clamp((over / std::max(ref, lum3(o.rgb)) - from) / from, 0.0, 1.0), k = u * u * (3 - 2 * u);
+            for (int ch = 0; ch < 3; ++ch) o.rgb[ch] = float(o.rgb[ch] + k * (paper - o.rgb[ch]));
+            keep *= float(1 - k);
+        }
+        // Farther than the view's median depth, lifted toward paper (as the lines fade there), most at lineFade times it.
+        if (op.vectorLift > 0 && vectorNear_ > 0 && o.depth > vectorNear_) {
+            const double span = std::max(0.5, op.lineFade - 1.0) * vectorNear_;
+            const double u = std::clamp((o.depth - vectorNear_) / span, 0.0, 1.0), k = std::clamp(op.vectorLift, 0.0, 1.0) * u * (2 - u);
+            for (int ch = 0; ch < 3; ++ch) o.rgb[ch] = float(o.rgb[ch] + k * (paper - o.rgb[ch]));
+            keep *= float(1 - k);
+        }
+        // Settling at rest: the vector look giving way to the radiance cache's colours (vectorMix 0 to 1).
+        const float mix = std::clamp(op.vectorMix, 0.0f, 1.0f);
+        if (mix > 0)
+            for (int ch = 0; ch < 3; ++ch) o.rgb[ch] += mix * (cache[ch] - o.rgb[ch]);
+        // A pixel between nodes shows the posterized texture's change by this (posterPixel): the albedo times the shade,
+        // as much as the lifts and the settling left of it. An object seen as it is shows its gradient's hue, not its albedo.
+        o.gain = o.mat && !dark ? shade * keep * (1.0f - mix) : 0.0f;
+    }
+    // The vector look's shading and highlights softened (Options::vectorBlur): a separable Gaussian over the grid's nodes,
+    // each taking only nodes of its object at about its depth (lifted depth within a tenth) and off the lines, on the colour
+    // over the albedo (an object seen as it is: the colour itself), so textures stay sharp.
+    std::vector<float> blurValue_, blurTmp_, blurMod_;
+    std::vector<std::uint8_t> blurUse_;
+    void vectorBlurGrid(Grid& g, unsigned threads) {
+        if (!(op.vectorBlur > 0)) return;
+        const double sigma = std::min(op.vectorBlur, 32.0);
+        const int R = std::max(1, int(std::ceil(2.5 * sigma)));
+        std::vector<float> wt(size_t(R) + 1);
+        for (int k = 0; k <= R; ++k) wt[size_t(k)] = float(std::exp(-0.5 * (k / sigma) * (k / sigma)));
+        const size_t count = g.nodes.size();
+        blurValue_.assign(count * 3, 0.0f), blurTmp_.assign(count * 3, 0.0f), blurMod_.assign(count * 3, 1.0f), blurUse_.assign(count, 0);
+        parallel(threads, g.gh, [&](size_t j) {
+            for (size_t k = j * g.gw; k < (j + 1) * g.gw; ++k) {
+                const Node& o = g.nodes[k];
+                bool use = o.kind == 1 && o.obj && o.w > 0;
+                if (use && !lines.empty()) {
+                    const size_t px = std::min<size_t>(size_t(k % g.gw) * g.step, lineW_ - 1), py = std::min<size_t>(size_t(k / g.gw) * g.step, lineH_ - 1);
+                    if (lines[py * lineW_ + px] > 0.25f) use = false;
+                }
+                blurUse_[k] = use;
+                const bool demod = use && !vectorDark(o) && lum3(o.a) >= 0.02f;  // as vectorNode shaded it (a halo where not)
+                for (int ch = 0; ch < 3; ++ch) {
+                    blurMod_[k * 3 + ch] = demod ? std::max(0.02f, o.a[ch]) : 1.0f;
+                    blurValue_[k * 3 + ch] = o.rgb[ch] / blurMod_[k * 3 + ch];
+                }
+            }
+        });
+        auto pass = [&](const std::vector<float>& from, std::vector<float>& to, bool across) {
+            parallel(threads, g.gh, [&](size_t j) {
+                for (unsigned i = 0; i < g.gw; ++i) {
+                    const size_t k = j * g.gw + i;
+                    const Node& o = g.nodes[k];
+                    if (!blurUse_[k]) {
+                        for (int ch = 0; ch < 3; ++ch) to[k * 3 + ch] = from[k * 3 + ch];
+                        continue;
+                    }
+                    double sum[3] = {0, 0, 0}, total = 0;
+                    for (int d = -R; d <= R; ++d) {
+                        const long ii = across ? long(i) + d : long(i), jj = across ? long(j) : long(j) + d;
+                        if (ii < 0 || jj < 0 || ii >= long(g.gw) || jj >= long(g.gh)) continue;
+                        const size_t q = size_t(jj) * g.gw + size_t(ii);
+                        if (!blurUse_[q]) continue;
+                        const Node& c = g.nodes[q];
+                        if (c.obj != o.obj || std::fabs(c.w - o.w) > 0.1 * o.w) continue;
+                        // Not across a crease (normals over about 35 degrees apart): the scales keep their shape with no
+                        // lines to stop the blur (the user's dragon, outlines off: one flat blob).
+                        const double dn = double(c.n[0]) * o.n[0] + double(c.n[1]) * o.n[1] + double(c.n[2]) * o.n[2];
+                        const double ln = std::sqrt((double(c.n[0]) * c.n[0] + double(c.n[1]) * c.n[1] + double(c.n[2]) * c.n[2]) *
+                                                    (double(o.n[0]) * o.n[0] + double(o.n[1]) * o.n[1] + double(o.n[2]) * o.n[2]));
+                        if (!(ln > 0) || dn < op.vectorBlurCrease * ln) continue;
+                        const double wq = wt[size_t(std::abs(d))];
+                        for (int ch = 0; ch < 3; ++ch) sum[ch] += wq * from[q * 3 + ch];
+                        total += wq;
+                    }
+                    for (int ch = 0; ch < 3; ++ch) to[k * 3 + ch] = total > 0 ? float(sum[ch] / total) : from[k * 3 + ch];
+                }
+            });
+        };
+        pass(blurValue_, blurTmp_, true);
+        pass(blurTmp_, blurValue_, false);
+        parallel(threads, g.gh, [&](size_t j) {
+            for (size_t k = j * g.gw; k < (j + 1) * g.gw; ++k)
+                if (blurUse_[k])
+                    for (int ch = 0; ch < 3; ++ch) g.nodes[k].rgb[ch] = std::max(0.0f, blurValue_[k * 3 + ch] * blurMod_[k * 3 + ch]);
+        });
+    }
+    // One line a node of the fine grid (Options::vectorDebug): where it is, what it is, what it was given.
+    void vectorDebugWrite(const Grid& g, const std::vector<Node>& before) const {
+        if (op.vectorDebug.empty() || &g != &fine) return;
+        FILE* f = std::fopen(op.vectorDebug.c_str(), "w");
+        if (!f) return;
+        std::fprintf(f, "i j step kind obj known fill weight conf rawY rgbY beforeY aY dif0 dark own kindFit n\n");
+        for (size_t k = 0; k < g.nodes.size(); ++k) {
+            const Node& o = g.nodes[k];
+            const bool dark = vectorDark(o);
+            const bool own = o.obj && vectorFit_.count(vectorKey(o.obj, dark));
+            const bool kindFit = vectorFit_.count(vectorKey(0, dark)) != 0;
+            std::fprintf(f, "%zu %zu %u %d %u %d %d %.3f %.3f %.4f %.4f %.4f %.3f %.4f %d %d %d %.2f %.2f %.2f\n", k % g.gw, k / g.gw, g.step,
+                         int(o.kind), o.obj, int(o.known), int(o.fill), o.weight, o.conf, lum3(o.raw), lum3(o.rgb), lum3(before[k].rgb),
+                         lum3(o.a), o.dif[0], int(dark), int(own), int(kindFit), o.n[0], o.n[1], o.n[2]);
+        }
+        std::fclose(f);
+    }
+    void vectorGrid(Grid& g, unsigned threads, bool learn = true) {
+        if (learn) {
+            vectorFit(g);
+            std::vector<float> depths;
+            depths.reserve(g.nodes.size());
+            for (const Node& o : g.nodes)
+                if (o.kind == 1 && o.depth > 0 && std::isfinite(o.depth)) depths.push_back(o.depth);
+            if (!depths.empty()) {
+                std::nth_element(depths.begin(), depths.begin() + depths.size() / 2, depths.end());
+                vectorNear_ = depths[depths.size() / 2];
+            }
+        }
+        std::vector<Node> before;
+        if (!op.vectorDebug.empty() && &g == &fine) before = g.nodes;
+        parallel(threads, g.gh, [&](size_t j) {
+            for (size_t k = j * g.gw; k < (j + 1) * g.gw; ++k) vectorNode(g.nodes[k]);
+        });
+        if (!before.empty()) vectorDebugWrite(g, before);
     }
     // Rhea Draft's flat fill lit as the view is (DESIGN.md 42): a surface the store has nothing for was its albedo under a
     // light of one, so a bright room's unknown wall came out near black beside the same wall known (the interior's left

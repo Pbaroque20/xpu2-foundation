@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Produce true binary deltas from two owned native snapshots for live validation.
 #include "rdl_scene_index.h"
 #include <iostream>

@@ -1,4 +1,6 @@
 # python
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Headless Modo probe: for each scene in MOONRAY_PROBE_SCENES (';'), what MoonLightIPR's motion-blurred reading finds:
 whether anything moves during the shutter (motion.moves), whether the meshes are rigid (incremental.rigid), which
 items are animated, and the reading's time, into MOONRAY_PROBE_OUT/<scene name>/motion.json."""

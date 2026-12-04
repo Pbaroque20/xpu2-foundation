@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """pixels.py <exr> <channels, comma separated (at most 3)> <x> <y> <w> <h>: the pixels of a window as rows of values."""
 import struct
 import subprocess

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """XPU2 Bench: the validation kit and the benchmark as an app. A small local server and a page in the browser.
 
     python xpu2_bench_app.py [--port 8765] [--no-browser]

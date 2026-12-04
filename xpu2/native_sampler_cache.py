@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Numeric native sampler reuse within a bounded owner-thread material window."""
 from pathlib import Path
 from . import native_window as base

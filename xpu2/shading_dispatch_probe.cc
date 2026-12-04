@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Integration of background texture readiness, actual CUDA shading, owned CPU resume.
 // Does not reconstruct a native MoonRay path or publish a rendered image.
 #include "native_lambert_queue.cc"

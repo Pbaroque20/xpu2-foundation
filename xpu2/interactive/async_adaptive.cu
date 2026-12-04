@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The adaptive pass chain's bookkeeping on the GPU, as plain CUDA kernels on the
 // GPU lane's stream between its OptiX renders (async_gpu.h): every pixel's error,
 // the region trees, and the next pass's tile masks, in the order and with the

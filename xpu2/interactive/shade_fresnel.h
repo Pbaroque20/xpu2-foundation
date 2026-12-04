@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library, shared CPU/CUDA: MoonRay's Fresnel closures
 // (shading/ispc/bsdf/Fresnel.isph, Fresnel.ispc) and the complex IOR helpers
 // (Ior.isph). Derived from MoonRay Apache-2.0, Copyright 2023-2024 DreamWorks

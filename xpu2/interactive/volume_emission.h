@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2: emissive volumes as light sources (MoonRay's emissive regions: geom::internal::EmissiveRegion over a
 // DenseEmissionDistribution, a 3D histogram of the volume's emission luminance laid on a box of voxels). A region is
 // sampled by a voxel picked through the histogram's marginals (Distribution3D, its 1D distributions as PBRT's), a

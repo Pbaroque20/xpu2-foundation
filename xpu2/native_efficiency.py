@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Opt-in native transport efficiency and same-invocation CPU lobe lookahead."""
 from pathlib import Path
 from . import native_transport as base

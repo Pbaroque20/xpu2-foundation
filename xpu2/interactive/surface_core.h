@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private shared CPU/CUDA surface subset. Derived from MoonRay Apache-2.0
 // PixelFilter.h, Sampling.ispc, ReferenceFrame.h and BsdfLambert.h.
 // Copyright 2023-2024 DreamWorks Animation LLC. See MOONRAY_LICENSE.txt.

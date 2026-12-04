@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 import io,json,struct,unittest
 from pathlib import Path
 from prototype_service import PrototypeService,Request

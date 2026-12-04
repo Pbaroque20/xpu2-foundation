@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Evidence gates for the owned-scene prototype; no native scene lifetime claim."""
 EXPECTED={'replace':(2,1,3),'restart':(2,1,1),'cancel':(1,0,1),'readers':(2,0,1)}
 def validate(case,checks,queue):

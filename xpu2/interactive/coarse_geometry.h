@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The coarse first pass's geometry (the session's coarse plan, cpu::Limits::coarse; INDEXER.md section 18). A standard
 // render's first samples are rendered on lighter geometry while its full geometry is prepared, shown in its pictures and
 // never in its film: MoonRay's tessellation at a quarter of a mesh's resolution or four times its screen error

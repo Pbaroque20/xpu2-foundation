@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Atomic diagnostic sampler/AVX8 shading transactions, not a renderer path integrator."""
 import hashlib
 import math

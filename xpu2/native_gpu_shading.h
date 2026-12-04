@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Owned native indirect-Lambert stage. Only numerical shader packets enter CUDA.
 #pragma once
 #include "native_lambert_queue.cc"

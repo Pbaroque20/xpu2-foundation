@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2: participating media for the asynchronous path tracer, shared by the CPU and CUDA lanes. What MoonRay
 // does along a ray through volumes bound to closed meshes (pbr/integrator PathIntegratorVolume.cc:
 // collectVolumeIntervals, evalVolumeShaders, evalSigmaT, decoupledRayMarching's homogeneous case), its phase

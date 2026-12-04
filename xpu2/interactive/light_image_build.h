@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Host side of MoonRay's light image distributions (light_image.h): reading a light's texture with all its mip
 // levels, colour correcting it, and tabulating the distributions as ImageDistribution::init does, quirks included:
 // each level's weights are read from level 0 at that level's texel centres, its size is the base size shifted

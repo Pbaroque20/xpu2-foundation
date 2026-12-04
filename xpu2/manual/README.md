@@ -671,6 +671,7 @@ Environment variables read by the session or the renderer. The defaults are the 
 | `XPU2_COMPILE_NEED_GB`, `XPU2_COMPILE_ANYWAY=1` | The free RAM the shader compile wants before it begins (default 8), or no check (added 2026-11-07) |
 | `XPU2_COMPILE_RESERVE_GB`, `XPU2_COMPILE_THREADS` | The RAM a compile task leaves free before another starts (default an eighth of the machine's, at least 4); the tasks at once (default up to 16) |
 | `MOONRAY_MODO_SCALAR_EMISSION` | `0`: an emission grid of single values refused, as MoonRay itself refuses it; unset or `1`, read as grey (`xpu2_geom.dll`; the kit sets it from its preference, on by default). Every `MOONRAY_MODO_*` Source Override is read this way |
+| `MOONRAY_MODO_SRGB_CURVE` | `0`: an 8-bit texture MoonRay's Image Map linearises (gamma on or auto) raised to a power of 2.2, as MoonRay itself does; unset or `1`, by the sRGB curve, as the kit's patched MoonRay (`tools/port_srgb_curve.py`) and Modo read it (`texture_core.h` `eightBitLinear`, Binding gamma 2; `map_admission.h` and `host_texture.h` give it by `eightBitGamma`). The pinned reference MoonRay reads it as off: set it to `0` to compare against it |
 | `XPU2_SESSION_FAIL_TILE=N` | The Nth texture tile read fails, to test what follows one |
 | `XPU2_SESSION_RT_SPARSE=1` | Realtime's sparse first passes (a quarter of the pixels, then the rest) back |
 | `XPU2_SESSION_RT_UPSCALE=0` | Realtime denoises at full size while moving (the kit's Lower Resolution While Moving off) |

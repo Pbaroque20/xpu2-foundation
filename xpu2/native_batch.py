@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Publish bounded native lobe packets together; no cross-path migration or timer."""
 from pathlib import Path
 from . import native_flight as flight

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Scheduler invariants of the asynchronous renderer's work grid (spec VER-5).
 // Prints one JSON line; exits non-zero on the first failed check.
 #include "async_grid.h"

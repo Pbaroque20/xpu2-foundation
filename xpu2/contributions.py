@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Inspect selected-pixel contributions without pretending they have branch IDs."""
 from collections import Counter
 import json

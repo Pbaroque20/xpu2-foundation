@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Isolated 16-block experiment with a bounded 512-packet numeric queue."""
 from . import native_window as base
 from .native_gpu_paths import once

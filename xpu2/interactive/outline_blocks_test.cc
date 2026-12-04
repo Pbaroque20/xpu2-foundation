@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Checks of the outlines' rectangles (outline_blocks.h): where the GPU's handed-on samples wait, as the kit is told of
 // it. The rectangles must cover exactly the tiles given where they fit in a line, and hold them all, in at most 512,
 // where they do not.

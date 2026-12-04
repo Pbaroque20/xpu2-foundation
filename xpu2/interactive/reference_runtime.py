@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private Windows reference snapshot. Does not install, publish, or patch it."""
 import argparse
 import hashlib

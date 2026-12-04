@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Displaced subdivision surfaces and moving displaced meshes: make_displace_scenes.py <folder> <gray.tx>. The subd cube
 of make_subd_scenes.py displaced by a noise and by a grey image, uniformly and camera-adaptively, in motion, and with
 enable_displacement off; a polygon grid displaced in motion."""

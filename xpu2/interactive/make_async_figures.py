@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Figures for ASYNC_RESULTS.md from a uniform and an adaptive benchmark.
 
 make_async_figures.py --uniform <run_async_benchmark output> --adaptive <run_async_adaptive_benchmark output>

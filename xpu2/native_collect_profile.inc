@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Experimental bounded completion spin; frame flags remain immutable during work.
 #include <immintrin.h>
 namespace xpu2::nativepath {

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Retired 2026-10-30: XPU2 is part of the standard kit since 0.5 (kit/MoonRayForModo), packaged by
 tools/package_development_release.py. Kept as a record; what follows says what this script did.
 

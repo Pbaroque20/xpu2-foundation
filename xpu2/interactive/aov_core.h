@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // MoonRay's AOVs (pbr/core/Aov.cc, Aov.ispc; rndr/Film.cc), shared by the CPU and CUDA lanes.
 //
 // A sample gathers its AOV values in one float array laid out as MoonRay's AovSchema (aov_plan.h builds it from the

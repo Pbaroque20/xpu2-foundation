@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private complete-sample progressive passes. No deadline sample dropping.
 #pragma once
 #include "mixed_pipeline.h"

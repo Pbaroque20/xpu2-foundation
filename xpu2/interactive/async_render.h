@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The asynchronous renderer's coordinator (spec §4, §8, §15 throughput mode).
 //
 // The CPU lane's workers claim their own chunks from the grid. This thread is

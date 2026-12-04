@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Visibility-first geometry (the user's "just in time rendering for geometry", 2026-11-26): a heavy scene's coarse first
 // pass (coarse_geometry.h) is followed by a plan whose geometry the camera sees is at full detail and the rest stand-ins
 // still, then by the full plan, each made behind the pictures on the refine job's thread (xpu2_session.cc RefineJob).

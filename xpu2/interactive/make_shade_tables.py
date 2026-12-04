@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Writes shade_tables.h: MoonRay's precomputed shading tables as shared CPU/CUDA arrays.
 
 make_shade_tables.py --source <MoonRay for Modo checkout> [--output shade_tables.h]

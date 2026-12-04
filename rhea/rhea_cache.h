@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhea's radiance cache (the user, 2026-11-24): what XPU2 RT (Rhea) has learned of a scene (its ObjectStore, the light on
 // the surfaces) kept for the next time realtime is turned on for the same scene, in memory, or on disk as a file a scene
 // in the kit's Cache folder (Preview Preferences: Rhea radiance cache, In memory / On disk).

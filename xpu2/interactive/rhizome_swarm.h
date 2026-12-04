@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhizome's members (RHIZOME.md, 2): every node a node knows, by its hash, with its public key, what it has, when it was
 // last heard from, its distance (the round trip of its heartbeats, a running mean) and the last sequence number it
 // sent. A member silent for SuspectAfter is suspected, for GoneAfter dropped; a quarantined one is refused for the

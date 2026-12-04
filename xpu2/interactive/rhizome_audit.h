@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhizome's audit (RHIZOME.md, 5): the master renders again a few pixels of each contribution and compares their sums. A
 // pixel's sum over a sample range is the same on any machine (every sample is defined by its identity), so a node
 // that sends a wrong film is caught at the rate pixels are checked. The pixels are chosen after the contribution has

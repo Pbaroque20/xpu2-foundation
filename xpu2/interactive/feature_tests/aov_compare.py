@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """aov_compare.py <ref.exr> <a.exr> [<noise.exr>]: every output of an EXR against MoonRay's, channel group by group.
 Checks the files' layout (parts, channel names and order, half or float, compression, windows), then per group (the
 channels before their last '.'): mean |a - ref| over the pixels relative to mean |ref|, the 8x8 block error, the mean

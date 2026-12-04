@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 #include "native_local_tile_policy.h"
 #include "native_light_window.h"
 #include <atomic>

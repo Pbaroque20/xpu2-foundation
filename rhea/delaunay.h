@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // A 2D Delaunay triangulation of the frame's probes (rhea/DESIGN.md 18), then flipped to the Bregman Delaunay one.
 //
 // The triangulation is Delaunator's (Vladimir Agafonkin, ISC license): a sweep-hull insertion in order of distance from a

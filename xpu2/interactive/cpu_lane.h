@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private bounded CPU correctness lane. Planar diffuse subset only.
 #pragma once
 #include "cpu_scene.h"

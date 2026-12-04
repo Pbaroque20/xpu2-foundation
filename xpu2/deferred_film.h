@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Owned terminal-path continuation. No ray, arena, scene, film or TLS pointers.
 #pragma once
 #include <array>

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """preview_overlay.py <live.rdla> <scene folder> <width> <height> [pixel samples]: the preview's outputs (the
 /modo/preview RenderOutputs a live kit preview scene names) and its XPU2 generations UserData, written as an overlay
 for an exported scene, with the outputs' files moved into <scene folder>/pv."""

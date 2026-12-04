@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhea as XPU2's realtime engine (rhea/DESIGN.md 21): one frame at a time of persistent probes (persistent.h), each a
 // plan XPU2's renderer takes as it is (a sample map, gather tiles, the first hit only past phase 2's samples), and the
 // frame's picture made of the probes' reconstruction and phase 2's samples.
@@ -101,6 +103,9 @@ struct RealtimeOptions {
     // beside the light reflected toward the view that saw it (learning traces each pixel's first hit and its mirror ray),
     // and a new view's specular light is made again from what is reflected toward it. Needs the /rhea_diffuse output.
     bool specular = false;
+    // The reflectance learned (each learned pixel's reflection) whether or not a new view's specular light is made again
+    // (specular). Off: Rhea Draft's vector look needs only the diffuse light the cells keep anyway.
+    bool learnSpecular = false;
     double specMax = 1.5, specShare = 0.3, specBlur = 0.15;
     bool specTrace = false;
     // Edges by object and crease (DESIGN.md 38): ObjectWarp::Options::objectEdges, and cells of one object each
@@ -1232,7 +1237,7 @@ public:
         outs.aov = &film.aov, outs.stride = stride, outs.albedo = o.albedo, outs.emission = o.emission, outs.diffuse = o.diffuse;
         outs.coarser = coarser;
         // Each learned pixel's own first hit (the chief ray's): its object, and the light reflected toward it now.
-        const bool wantSpecular = op.specular && o.diffuse >= 0 && o.albedo >= 0;
+        const bool wantSpecular = (op.specular || op.learnSpecular) && o.diffuse >= 0 && o.albedo >= 0;
         if (scene && scene->plan && (wantSpecular || op.storeObjects)) {
             const auto traced = std::chrono::steady_clock::now();
             learnExtra.assign(n, ObjectStore::PixelExtra{});
@@ -1556,6 +1561,21 @@ public:
         size_t n = 0;
         for (uint8_t v : back.valid) n += v;
         return double(n) / double(back.valid.size());
+    }
+
+    // The last picture's pixels the store did not know (no colour landed, a hole filled from a neighbour, or doubted past
+    // doubtOver), as a pixel sample map: spp each of them, 0 the rest (a drag's learning burst renders those alone: the
+    // user, 2026-11-29, "the learning burst must be in areas that are not learned"). unknown: how many. Empty where the
+    // last picture is not this size.
+    std::vector<unsigned> unknownSamples(unsigned width, unsigned height, unsigned spp, size_t& unknown, double doubtOver = 0.5) const {
+        unknown = 0;
+        const size_t n = size_t(width) * height;
+        if (!warped.valid || warped.state.size() != n) return {};
+        const bool doubts = warped.doubt.size() == n;
+        std::vector<unsigned> map(n, 0u);
+        for (size_t i = 0; i < n; ++i)
+            if (warped.state[i] != 1 || (doubts && warped.doubt[i] > doubtOver)) map[i] = spp, ++unknown;
+        return map;
     }
 
 private:

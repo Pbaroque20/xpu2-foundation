@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private bounded same-process queue; not a CPU/GPU mapped-memory protocol.
 #pragma once
 #include <array>

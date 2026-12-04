@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Deep output as MoonRay keeps it (pbr/core/DeepBuffer.cc, PathIntegrator.cc's deep camera ray): each sample's camera
 // ray, where it meets a surface, adds its pixel's hard surface segment of the same deep IDs, a normal within
 // deep_curvature_tolerance of the segment's first and a depth within half of deep_z_tolerance of its first; else it

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private experimental: the host half of map bindings (shade_maps.h,
 // shade_mapnodes.h). A material's bound attributes become MapBindings onto its
 // parameter block; the maps they reach (and the maps those are bound to) become
@@ -642,8 +644,8 @@ struct MapProgramBuilder {
             const int gamma = get<rdl::Int>(m, "gamma");
             need(gamma >= 0 && gamma <= 2, m.getName() + ": invalid gamma mode");
             // As the validated ImageMap subset: linearise 8-bit data when gamma is on or auto.
-            h.gamma = (gamma != 0 && h.texture != shade::MapNoTexture && (*textures.textures)[h.texture]->eightBit) ? 1 : 0;
-            if (h.udim) h.gamma = (gamma != 0 && udimEightBit) ? 1 : 0;
+            h.gamma = (gamma != 0 && h.texture != shade::MapNoTexture && (*textures.textures)[h.texture]->eightBit) ? tex::eightBitGamma() : 0;
+            if (h.udim) h.gamma = (gamma != 0 && udimEightBit) ? tex::eightBitGamma() : 0;
             if (alphaOnly) h.gamma = 0;
         }
         if (c->kind == shade::MapModoTexture) listed.insert("uv_name");  // its keys after the attributes, below
@@ -652,6 +654,8 @@ struct MapProgramBuilder {
             const int space = get<rdl::Int>(m, "space");
             need(space == 0 || space == 2, m.getName() + ": a procedural in object space is not shaded yet");
         }
+        // Its baked corners' name is for engines that read those; XPU2 works the projection out itself.
+        if (c->kind == shade::MapModoProjection) listed.insert("baked_name");
         if (primvarReader) listed = {"varname", "warn_when_unavailable", "fallback"};
         if (c->kind == shade::MapUsdUVTexture) {
             for (const char* n : {"file", "wrapS", "wrapT", "sourceColorSpace"}) listed.insert(n);
@@ -663,7 +667,7 @@ struct MapProgramBuilder {
             const int space = get<rdl::Int>(m, "sourceColorSpace");
             need(space == 0 || space == 1 || space == 3, m.getName() + ": invalid source colour space");
             need(get<rdl::Int>(m, "output_mode") != 4, m.getName() + ": alpha output unsupported");
-            h.gamma = (space != 0 && h.texture != shade::MapNoTexture && (*textures.textures)[h.texture]->eightBit) ? 1 : 0;
+            h.gamma = (space != 0 && h.texture != shade::MapNoTexture && (*textures.textures)[h.texture]->eightBit) ? tex::eightBitGamma() : 0;
         }
         if (c->kind == shade::MapImageNormal) {
             listed.insert("tangent_space_normal_texture");
@@ -1055,7 +1059,7 @@ struct MapProgramBuilder {
             t.active = get<rdl::Bool>(m, f + "_active") ? 1.0f : 0.0f;
             t.wrap = get<rdl::Bool>(m, f + "_wrap_around") ? 1.0f : 0.0f;
             // As ImageMap's validated subset: linearise 8-bit data when gamma is on or auto.
-            t.gamma = (gamma != 0 && (*textures.textures)[index]->eightBit) ? 1.0f : 0.0f;
+            t.gamma = (gamma != 0 && (*textures.textures)[index]->eightBit) ? float(tex::eightBitGamma()) : 0.0f;
             // composeTransform2D (its swap adds 90 to the angle in radians, as MoonRay's does).
             const auto sc = get<rdl::Vec2f>(m, f + "_scale");
             const auto of = get<rdl::Vec2f>(m, f + "_offset");
@@ -1121,7 +1125,7 @@ struct MapProgramBuilder {
         h.texture = textureIndex(m);
         need(h.texture != shade::MapNoTexture, m.getName() + ": a camera projection without a texture");
         const auto& file = *(*textures.textures)[h.texture];
-        h.gamma = (gamma != 0 && file.eightBit) ? 1 : 0;
+        h.gamma = (gamma != 0 && file.eightBit) ? tex::eightBitGamma() : 0;
         h.wrap = 0;
         shade::MapProjectCameraParams q{};
         q.projectOnBackFaces = get<rdl::Bool>(m, "project_on_back_faces") ? 1.0f : 0.0f;

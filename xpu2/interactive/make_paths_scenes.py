@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Untextured fixtures for the path tracer's bounces (PATH_TRACER.md, phase 1).
 
 make_paths_scenes.py --output <new folder>

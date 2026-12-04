@@ -9,7 +9,9 @@ claims its own work, neither waits for the other, and any sample can be rendered
 result.
 
 XPU2 is designed by Raphael Tobar, implemented with AI-assistance. Not affiliated with or endorsed by DreamWorks
-Animation; MoonRay and OpenMoonRay are DreamWorks Animation's. XPU2 is released under the [MIT license](/LICENSE).
+Animation; MoonRay and OpenMoonRay are DreamWorks Animation's. XPU2, with XPU2 Rhea and Rhizome, is released under the
+[Apache License 2.0](/LICENSE) (from 4 December 2026, with MoonRay for Modo 0.6; it was MIT before), the license MoonRay
+itself uses. Every source file carries its SPDX header.
 
 The mantra for XPU2 is: "Use your silicon!"
 
@@ -68,7 +70,8 @@ The mantra for XPU2 is: "Use your silicon!"
   behind routers and VPNs by probing addresses. Artists get it in MoonRay for Modo 0.5.4, from one window in Modo;
   setting it up is a key, a firewall rule and Start Node on each machine
   ([steps](https://github.com/Pbaroque20/xpu2-foundation/tree/xpu2-network#setting-it-up)). Its architecture and
-  state are on the [`xpu2-network`](https://github.com/Pbaroque20/xpu2-foundation/tree/xpu2-network) branch, also MIT.
+  state are on the [`xpu2-network`](https://github.com/Pbaroque20/xpu2-foundation/tree/xpu2-network) branch, also under
+  the Apache License 2.0.
   Confirmed by a user on 13 November 2026 between two computers: their main workstation (Ryzen 9 7950X, NVIDIA RTX 5090) and an AMD Ryzen Threadripper 1950X with an NVIDIA GTX 1080 Ti. That 1080 Ti is older than XPU2's GPU programs support, so the second machine renders its share on its processor (expected by design; not yet checked in that test's logs).
 
 ## Reference renderer: MoonRay
@@ -81,7 +84,10 @@ XPU. [Feature progress](/xpu2/interactive/FEATURE_PROGRESS.md) lists each featur
 ## Showcase: MoonRay for Modo
 
 XPU2 renders previews in [MoonRay for Modo](https://www.github.com/pbaroque20/moonrayformodo/) on real production scenes, as part of the standard kit since 0.5, a
-pre-production release; since 0.5.4 it also renders headless (`moonray_xpu2 render`) and across machines with Rhizome. Measured on an RTX 3090 and an i7-4930K (6 cores, 12 threads):
+pre-production release; since 0.5.4 it also renders headless (`moonray_xpu2 render`) and across machines with Rhizome.
+MoonRay for Modo 0.6, the Pre-Production Checks update, checked XPU2 against MoonRay and MoonLightIPR setting by setting
+([Parameter Soak Test results](https://github.com/Pbaroque20/MoonRayForModo/blob/codex/native-avx-modo/docs/PARAMETER_SOAK_RESULTS.md)).
+Measured on an RTX 3090 and an i7-4930K (6 cores, 12 threads):
 
 | Scene | XPU2 (CPU + GPU) | MoonRay | Image vs MoonRay |
 |---|---|---|---|

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // MoonRay's adaptive light sampling (light_sampling_mode 1): a tree over each light set's bounded lights (mesh lights
 // aside), which picks the lights a shading point samples by importance and adaptive tree splitting (Estevez and
 // Kulla 2018), each with the probability it was picked. Shared by the CPU and CUDA lanes; built by light_tree_build.h.

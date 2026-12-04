@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // MoonRay's cameras for the path tracer, shared by the CPU and CUDA lanes: the perspective and orthographic cameras
 // with their depth of field and bokeh (ProjectiveCamera, PerspectiveCamera, OrthographicCamera, LensDistribution),
 // and the spherical, fisheye, DomeMaster3D and bake cameras.

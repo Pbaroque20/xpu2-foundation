@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private asset freezing on the scene-service worker; no mip regeneration.
 
 Discovered files are copied (never hardlinked), hashed and rewritten on an owned

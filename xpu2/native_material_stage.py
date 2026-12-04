@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Split native material sample submission/resumption; isolated sources only."""
 from pathlib import Path
 from . import native_work as work

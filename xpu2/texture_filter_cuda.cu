@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Experimental raw-channel 2D point/bilinear filter. No mip choice/derivatives.
 // Explicit FP32 arithmetic avoids hardware texture interpolation quantization.
 struct Query {float s,t;int mode,wrap;};

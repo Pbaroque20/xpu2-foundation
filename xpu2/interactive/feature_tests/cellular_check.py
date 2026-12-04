@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """cellular_check.py <folder> <xpu2 exe> <scene.rdla with OUTPUT> [--reference-spp-root 32]: XPU2's adaptive frame by
 cellular generations and by MoonRay's trees, and MoonRay's adaptive frame, each against MoonRay's uniform render at
 root^2 samples a pixel (the converged image): block error, mean ratio, time. The converged reference is kept between

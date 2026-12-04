@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhizome's discovery (RHIZOME.md, 2): a master finds the headless nodes on its networks, a direct cable between two
 // machines among them. A node listens for probes on a UDP port (DiscoveryPort); the master sends one, about every
 // second, to the broadcast address of each of its network adapters (each IPv4 address's subnet: a cable with no router

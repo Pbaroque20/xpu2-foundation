@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Cookie v1 light filters (a map shader projected): make_cookie1_scenes.py <folder>. The light filter scenes' spot
 with a CookieLightFilter whose texture_map is a checkerboard (blurred), an image, a world-space noise (MoonRay reads it
 at the render origin) and none (white)."""

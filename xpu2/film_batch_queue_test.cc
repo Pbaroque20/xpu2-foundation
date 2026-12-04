@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 #include "film_batch_queue.h"
 #include <chrono>
 #include <iostream>

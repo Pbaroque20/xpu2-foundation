@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhizome's encrypted traffic (RHIZOME.md, 1 and plan 8). Each connection makes a key exchange of its own: both sides
 // make a one-time ECDH P-256 key and send its public half in their Hello and Welcome, which each signs with its node key,
 // so no machine in between can put its own in. From the shared secret, the two ephemeral keys, the two nodes' hashes

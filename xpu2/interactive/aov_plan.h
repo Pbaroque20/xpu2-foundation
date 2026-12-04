@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The scene's render outputs as MoonRay's RenderOutputDriver sets them up (rndr/RenderOutputDriver.cc): its files,
 // their parts and each part's outputs with their channel names; the AOV schema of the outputs that are AOVs, in that
 // order (aov_core.h); the material AOVs' expressions (pbr/core/Aov.cc MaterialAovs, AovMat.ll and AovMat.yy) and the

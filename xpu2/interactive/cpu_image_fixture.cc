@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Experimental static-triangle image fixture, not a general scene importer.
 #include "surface_core.h"
 #include "sample_tree.h"

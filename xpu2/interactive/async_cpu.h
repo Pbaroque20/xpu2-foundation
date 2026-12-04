@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The CPU lane of the asynchronous renderer: an Embree scene of native triangles,
 // the CPU backend of the shared integrator, the host film, and workers that
 // claim their own work from the grid by the cellular rules (async_grid.h).
@@ -912,6 +914,33 @@ struct CpuBackend {
                 std::printf("XPU2 debug: shading %s (material %u) gave %u at st %g %g\n", data.name.c_str(), mesh.material, shaded, st.s, st.t);
         }
         return shaded;
+    }
+    // Rhea's posterized texture preview (rhea/posterized.h): the material's diffuse colour at a hit as if its surface
+    // coordinates were (s, t), its lookups filtered over a texel of texel (the bake's own size). The hit gives the rest of
+    // the state (its point, normal, object): textures read by surface coordinates follow (s, t), others stay as there.
+    bool diffuseAt(const resume::Hit& h, const surface::Ray& ray, float atS, float atT, float texel, float out[3]) const {
+        shade::State st{};
+        shade::Bsdf bsdf;
+        float presence = 1.0f;
+        if (shade(h, ray, st, bsdf, presence) != tex::Ready) return false;
+        const auto& plan = *s.plan;
+        const auto& mesh = plan.meshes[h.geom];
+        st.s = atS, st.t = atT;
+        st.dsdx = texel, st.dtdy = texel, st.dsdy = 0.0f, st.dtdx = 0.0f;
+        bsdf = shade::Bsdf{};
+        const HostTextures textures{plan.textureImages.data(), unsigned(plan.textureImages.size())};
+        if (shade::shadeMaterial(plan.materialRecords[mesh.material], plan.materialPool.data(), st, textures, bsdf, presence,
+                                 scratch().dwaSlots, &scratch().glitter) != tex::Ready)
+            return false;
+        out[0] = out[1] = out[2] = 0.0f;
+        for (U32 k = 0; k < bsdf.recordCount; ++k) {
+            const shade::Lobe& l = bsdf.records[k];
+            if (l.kind != shade::KindLambert && l.kind != shade::KindOrenNayar && l.kind != shade::KindFlatDiffuse && l.kind != shade::KindToon)
+                continue;
+            const shade::Color a = l.kind == shade::KindToon ? l.toon.albedo : l.diffuse.albedo;
+            out[0] += a.x * l.scale.x, out[1] += a.y * l.scale.y, out[2] += a.z * l.scale.z;
+        }
+        return true;
     }
     // A diagnostic (XPU2_SESSION_DEBUG_FAILURES): the first failed shadings and texture lookups on the CPU, said.
     static bool debugFailures() {

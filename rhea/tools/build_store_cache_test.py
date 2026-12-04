@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Builds rhea/tools/store_cache_test.cc (the radiance cache written and read back, rhea/object_warp.h) with XPU2's native build.
 
     python build_store_cache_test.py <worktree root> <output folder>

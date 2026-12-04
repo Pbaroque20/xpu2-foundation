@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Component oracle calls the actual MoonRay filter and BSDF implementation.
 #include "surface_core.h"
 #include "sample_tree.h"

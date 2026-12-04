@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 # Tests for cpu-63: mapped volumes against the references already rendered, moving instances, VDB light filters and
 # subdivided mesh lights, object-space vector displacement, isolated glass.
 S="C:/Users/RAPHAE~1/AppData/Local/Temp/claude/C--Users-Raphael-Tobar-MoonRayForModo/b3bced51-6a38-43de-8c04-9d72d0b73706/scratchpad"

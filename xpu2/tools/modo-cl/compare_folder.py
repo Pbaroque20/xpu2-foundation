@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """compare_folder.py <folder> --xpu2 <session N> [--moonray] [--samples N] [--tag t] [--env K=V ...] [--memory-mb M]: a
 scene folder's preview.rdla + preview.rdlb at uniform samples, rendered by the pinned reference MoonRay
 (interactive-reference-042, vector mode) and by an XPU2 session through the harness (uniform exactly); the beauties

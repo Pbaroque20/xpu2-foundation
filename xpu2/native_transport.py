@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 '''Opt-in reusable batch ownership in the native two-flight dispatcher.'''
 from pathlib import Path
 from . import native_context as context

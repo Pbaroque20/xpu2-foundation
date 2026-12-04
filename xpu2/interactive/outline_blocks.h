@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The outlines of the work as few rectangles, for the kit's lines (xpu2_session.cc's Outlines): where the GPU has handed
 // samples on and they still wait (async_cpu.h HandoffTiles), as @@MODO_DEFERRED_TILES and @@MODO_PROVISIONAL_TILES. A line
 // holds at most 512 rectangles (the kit's buckets.parse), so the 8-pixel tiles are joined: runs along each row of tiles,

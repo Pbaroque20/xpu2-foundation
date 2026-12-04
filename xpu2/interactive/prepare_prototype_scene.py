@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Freeze a local RDL scene for the private standalone XPU2 prototype."""
 import argparse,json,shutil,subprocess
 from pathlib import Path

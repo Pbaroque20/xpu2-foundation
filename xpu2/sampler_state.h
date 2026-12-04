@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Experimental XPU2 state envelope for the six-word integrator test signature.
 // Not a dump of a C++ object and not a general MoonRay path-state format.
 #pragma once

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The radiance cache on disk (rhea/object_warp.h ObjectStore::save / load, file form 3): a store's cells written and read
 // back with the records beside them, its view-dependent light (Extra) and the sparse cache's slopes (Grad), each cell
 // found again by its key with the same bytes. Built by rhea/tools/build_store_cache_test.py; prints JSON lines, exits

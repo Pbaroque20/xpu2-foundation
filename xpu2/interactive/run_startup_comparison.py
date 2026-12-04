@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private startup candidate: frozen exact images and paired warm timings."""
 import json,time,subprocess,traceback,statistics
 from pathlib import Path

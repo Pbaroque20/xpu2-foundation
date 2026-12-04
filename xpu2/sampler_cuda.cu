@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // XPU2 diagnostic CUDA subset, not a rendering backend.
 // Hashing/conversion derived from MoonRay / scene_rdl2:
 // Copyright 2023-2024 DreamWorks Animation LLC, Apache-2.0.

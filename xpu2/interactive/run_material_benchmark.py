@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """The shading library on both renderers (SHADING.md): every material case of a fixture.
 
 run_material_benchmark.py --build <build_async output>/build.json --fixtures <make_material_scenes report> --output <new folder>

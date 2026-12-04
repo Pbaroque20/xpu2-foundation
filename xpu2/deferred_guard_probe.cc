@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Guard tests with the same bridge and real GPU queue as the native adapter.
 #include "deferred_bridge.cc"
 #include <fstream>

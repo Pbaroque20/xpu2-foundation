@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private real-process test of supersession, background admission and shutdown."""
 import argparse
 import json

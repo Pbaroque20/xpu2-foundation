@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Small reference path tracer isolating sampler/AVX8 shader migration.
 
 Geometry, ray origins, throughput, and film are shared Python reference code.

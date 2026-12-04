@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Read diagnostic RGBA EXRs without display transforms and locate differences."""
 import json
 import math

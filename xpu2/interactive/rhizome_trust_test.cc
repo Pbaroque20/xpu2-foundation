@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhizome's signed approvals (rhizome_trust.h): endorsements, pinning, delegation to successors, revocation. Prints a line a
 // check and a JSON summary; exits non-zero on a failure.
 #include "rhizome_trust.h"

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """AOV test scenes: make_aov_scenes.py <folder> <pixel samples>. Every output into one EXR (OUTPUT), as the kit writes
 its AOVs: the beauty, alpha, depth, state variables, wireframe, material AOVs, the kit's light path expressions and a
 visibility AOV, the weight and aux buffers, a primitive attribute, and the math filters."""

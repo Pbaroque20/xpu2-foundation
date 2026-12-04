@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // <cuda/std/limits> for NanoVDB on the GPU (volume_grid.h): XPU2 compiles with NVRTC and has no libcu++; NanoVDB asks only
 // numeric_limits<T>::max (math::Maximum). Handed to NVRTC under that name by gpu_build.compile_ptx.
 #pragma once

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Render a scene with XPU2's benchmark worker (async_probe.exe) for a baseline: time and image.
 
 run_xpu2_baseline.py --build <async build folder> --scene <scene.rdla> --output <new folder>

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Build an isolated private prototype worker; never install or publish."""
 import argparse,json
 from pathlib import Path

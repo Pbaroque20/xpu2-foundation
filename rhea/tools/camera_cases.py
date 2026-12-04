@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Rhea's camera kinds through XPU2's session (rhea/DESIGN.md 22): the test scene with each camera (depth of field,
 motion blur, orthographic, spherical, fisheye, dome), rendered as a realtime frame by the session alone (moonray_xpu2
 render) with Rhea and with XPU2 at the realtime samples, and by XPU2 at many samples for the reference; each scored

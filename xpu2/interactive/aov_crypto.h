@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Cryptomatte as MoonRay's vector mode keeps it (pbr/core/Cryptomatte.cc, ShadeBundleHandler, Film's bundled radiance
 // handler), with the kit's Modo patches: categories (cryptomatte_id_channel 1 and 2 read modo_material_id and
 // modo_asset_id) and P0.

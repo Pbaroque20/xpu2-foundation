@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Real GPU queue + owned resume metadata; NOT a MoonRay RayState continuation.
 #include "native_lambert_queue.cc"
 #include "continuation_mailbox.h"

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhea's drag pictures as a mesh gradient (rhea/DESIGN.md 28).
 //
 // A camera move's first picture is the last picture rendered, moved into the new view. Moved pixel by pixel (DESIGN.md

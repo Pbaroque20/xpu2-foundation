@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library, shared CPU/CUDA: MoonRay's BSDF lobes and the
 // Bsdf that holds them (shading/ispc/bsdf: Bsdf, BsdfSlice, BsdfLambert,
 // BsdfOrenNayar, cook_torrance (Beckmann, GGX, anisotropic, Berry, glitter,

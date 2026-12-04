@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Version-2 CUDA boundary expectations from native records, not a Python RNG."""
 import struct
 from .cuda_samples import checksum

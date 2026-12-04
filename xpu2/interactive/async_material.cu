@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The GPU program's material module (INDEXER.md, 5): a hit's material, its Bsdf with the map interpreter
 // (shade_material.h), and a material's presence, as direct callables. OptiX compiles this module beside the path
 // tracer's (async_gpu.cu), in parallel, and never inlines a callable into its caller. They trace no rays.

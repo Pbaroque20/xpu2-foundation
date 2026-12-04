@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Score a finished run_rhea.py output against a reference made afterwards: its films' errors into report.json.
 
 score.py <run_rhea output> <reference.rgba>

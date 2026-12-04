@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Build Rhea, the probe tracer: rhea_engine.exe and, with --gpu, its own copy of XPU2's GPU program.
 
 build_rhea.py --source <MoonRayForModo development tree: toolchain, build, upstream> --runtime <pinned reference>

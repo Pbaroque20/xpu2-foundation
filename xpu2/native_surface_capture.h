@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Isolated native capture diagnostic; no renderer scheduling or state restoration.
 #pragma once
 #include <array>

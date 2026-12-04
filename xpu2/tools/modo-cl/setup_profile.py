@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """A headless Modo profile (modo_cl) with the private XPU2 kit as installed in the user's Modo, for exporting the
 user's scenes as that kit writes them. The kit's runtimes are linked (junctions), not copied. Git-ignored place."""
 import os

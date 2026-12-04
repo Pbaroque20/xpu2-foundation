@@ -26,6 +26,6 @@ As a record, the 22 October prototype this renderer grew from was compared with 
 
 ## Build, run, and licensing
 
-Read [BUILDING.md](BUILDING.md) before running. Original code is [MIT-licensed](LICENSE), copyright Raphael Tobar. Upstream-derived portions retain Apache-2.0/BSD terms and notices; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Read [BUILDING.md](BUILDING.md) before running. Original code is under the [Apache License 2.0](LICENSE) (MIT before 0.6), copyright Raphael Tobar. Upstream-derived portions retain Apache-2.0/BSD terms and notices; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Earlier experiments elsewhere under `xpu2/` are historical. Comments describing this directory's former private development do not restrict the licenses above. Local historical reports and generated assets are not all included.

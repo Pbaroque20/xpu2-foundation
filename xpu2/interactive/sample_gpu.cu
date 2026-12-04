@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 #include "sample_fixture.h"
 extern "C" __global__ void check(unsigned int* out){if(threadIdx.x==0&&blockIdx.x==0)*out=xpu2::interactive::sampletest::checks();}
 extern "C" __global__ void fill(unsigned long long first,unsigned int blocks,unsigned int* out){

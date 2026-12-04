@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
         uniform uint64 xpu2Tokens[16];
         uniform bool xpu2Prepared=false;
         if(CPP_gpuEarlyEnabled(pbrTls) && reduce_max(lobeSampleCount)<=16 && (lobe->mName==BSDF_LOBE_LAMBERT || lobe->mName==BSDF_LOBE_FLAT_DIFFUSE) && all(pv.nonMirrorDepth==0)) {

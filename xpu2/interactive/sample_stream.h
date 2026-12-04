@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shared CPU/CUDA sampling. Address layout v1, not MoonRay's RNG.
 // Philox4x32-10 algorithm: D. E. Shaw Research Random123 (see RANDOM123_LICENSE.txt).
 #pragma once

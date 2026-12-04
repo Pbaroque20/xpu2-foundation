@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Real native AVX8 / CUDA Lambert stage ownership experiment, not a path renderer.
 #include "batched_bridge.cc"
 #include <array>

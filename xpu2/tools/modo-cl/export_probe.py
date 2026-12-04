@@ -1,4 +1,6 @@
 # python
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Headless Modo probe: each scene in MOONRAY_PROBE_SCENES (separated by ';') opened and exported as the private XPU2
 kit's Export as MoonRay Scene writes it (RDLA with its outputs) into MOONRAY_PROBE_OUT/<scene name>/, with the
 export's notices and timings in report.json there."""

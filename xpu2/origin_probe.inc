@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Single-render-thread diagnostic only. Preserve the actual GPU results first:
 // extra OptiX queries reuse its output buffer, which must never replace the image.
 std::vector<unsigned char> xpu2OriginalOcclusion;

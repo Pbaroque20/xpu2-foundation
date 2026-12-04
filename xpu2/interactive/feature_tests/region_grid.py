@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """region_grid.py <ref.exr> <a.exr> [<noise.exr>] [--grid 10x6]: per-region mean (a - ref) / mean(ref) in percent,
 the noise floor's the same way, and the reference's mean, as text grids (PFM via the kit's oiiotool)."""
 import struct, subprocess, sys

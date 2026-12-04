@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Isolated combined native sampler/AVX8 shading endpoint; not a renderer protocol.
 #pragma once
 #include "sampler_exchange.h"

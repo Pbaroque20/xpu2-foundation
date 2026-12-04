@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The C interface of xpu2_geom.dll (xpu2_geom.cc): MoonRay's own subdivision surface tessellation (its
 // OpenSubdivMesh, through its geometry library) for XPU2's scene preparation, built apart with MoonRay's compile flags
 // so XPU2's own build never sees MoonRay's internal headers. Positions and vectors are in MoonRay's render space.

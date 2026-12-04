@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Read bounded native/CUDA shading observations without relaxing parity checks."""
 import hashlib
 import json

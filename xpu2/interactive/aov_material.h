@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Material AOVs (pbr/core/Aov.ispc, as MoonRay's vector mode computes them): each property from the Bsdf's lobes,
 // their Fresnels and its subsurface, through the properties MoonRay's lobes report (BsdfLobe_getProperty and each
 // lobe's getProperty, Fresnel_getProperty, Bssrdf_getProperty, VolumeSubsurface_getProperty), with their PBR

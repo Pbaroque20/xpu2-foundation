@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Per-flight immutable numeric records. One dispatch owner serializes access.
 #pragma once
 #include "prepared_records.h"

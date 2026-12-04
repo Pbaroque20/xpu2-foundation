@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhizome's signed approvals (RHIZOME.md, 1b): who may join beyond the rhizome key. An approver (a master's machine, or a
 // successor it names) signs an endorsement of a node's hash; the node keeps it and shows it in each handshake, so any
 // member checks it without asking anyone: signed by an approver it trusts, of the hash shaking hands, not revoked. A

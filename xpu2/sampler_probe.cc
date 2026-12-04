@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Standalone native sampler corpus. No scene, image, GPU, or installed kit writes.
 #include <moonray/rendering/pbr/sampler/IntegratorSample.h>
 #include <algorithm>

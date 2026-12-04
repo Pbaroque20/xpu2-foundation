@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private exclusive cold-cache and warm-cache startup measurements."""
 import argparse,json,time,subprocess,os
 from pathlib import Path

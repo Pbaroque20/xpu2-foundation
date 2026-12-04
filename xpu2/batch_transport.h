@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Backend-independent batch ownership; native integration is opt-in and experimental.
 #pragma once
 #include <array>

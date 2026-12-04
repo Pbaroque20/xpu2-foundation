@@ -16,7 +16,7 @@ The prototype combined supported CPU/GPU rendering, resident scene data, progres
 3. [October 22 measurements and validation limits](interactive/VALIDATION.md)
 4. [Numerical evidence and report hashes](interactive/evidence/manifest.json)
 5. [Publication build and recovery checks](interactive/PUBLICATION_CHECKS.json)
-6. [Original-code MIT license](interactive/LICENSE) and [upstream notices](interactive/THIRD_PARTY_NOTICES.md)
+6. [Original-code license, Apache 2.0](interactive/LICENSE) and [upstream notices](interactive/THIRD_PARTY_NOTICES.md)
 
 The comparison published that day measured about 33% shorter warm render time at 12 threads on two restricted synthetic textured direct-lighting scenes. Startup/loading are excluded; this is not a general scene or end-to-end speed claim. Native rendering used the newer spec's statistical-equivalence gates; exact checks of particular kernels or fallback pixels do not imply universal bit-exact parity with XPU.
 

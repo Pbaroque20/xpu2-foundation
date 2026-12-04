@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private shared bounded job ABI. Whole samples, no constructed BSDF crosses PCIe.
 #pragma once
 #include "surface_core.h"
@@ -13,6 +15,10 @@ struct Config {path::Epoch epoch;surface::Camera camera;surface::V3 sky;U32 widt
     // The rest of MoonRay's integrator settings for the materials' lobes (PathIntegrator::update).
     U32 maxGlossyDepth=0,maxMirrorDepth=0,maxHairDepth=0,maxPresenceDepth=0,shadowTerminatorFix=0;float roughnessClamping=0,transparencyThreshold=1;
     U32 bssrdfSamples=4,maxSubsurfacePerPath=1,enableSss=1;
+    // MOONRAY_MODO_MIRROR_OUTSIDE_TOTAL (tools/port_mirror_outside_total.py): max_depth counts nonMirrorDepth, not depth.
+    U32 mirrorOutsideTotal=0;
+    // MOONRAY_MODO_WIREFRAME_PRESENCE (tools/port_wireframe_presence.py): the Wireframe output at a hit times its presence.
+    U32 wireframePresence=0;
     // World to MoonRay's render space (the camera's), 3x4 rows: the maps' render space.
     float worldToRender[12]={1,0,0,0,0,1,0,0,0,0,1,0};
     // Volumes (volume_core.h; PathIntegrator::update's volume settings): how many, and MoonRay's volume scene variables.
@@ -52,6 +58,8 @@ struct Config {path::Epoch epoch;surface::Camera camera;surface::V3 sky;U32 widt
     // The kit's MoonRay source switches the integrator reads (Plan::modoSwitches): 1 MOONRAY_MODO_TOON_ALBEDO, 2
     // MOONRAY_MODO_FOG_ALPHA, 4 MOONRAY_MODO_CRYPTO_VOLUMES, 8 MOONRAY_MODO_CAMERA_LIGHT_LPE.
     U32 modoSwitches=0;
+    // Render Settings' Shadows (enable_shadowing): off, every shadow ray reaches its light, as MoonRay's isRayOccluded.
+    U32 shadows=1;
     // Bounce-ray reuse (async_integrator.h): the ray visibility bits (rdl2 VisibilityType) of the bounces whose rays
     // meet exactly the occluders a shadow ray meets, every mesh visible to both or to neither; 0: no reuse.
     U32 shadowReuse=0;

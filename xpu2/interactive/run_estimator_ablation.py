@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private common-camera estimator ablation, not a production estimator promotion."""
 import json,traceback,statistics
 from pathlib import Path

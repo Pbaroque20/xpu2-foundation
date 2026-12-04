@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """More motion blur for the GPU: make_motion_more_scenes.py <folder>. Fog in meshes moving over the shutter (by a turning
 node transform, two overlapping, and beside a moving surface), and many lights moving at once, more than a launch
 thread's records of them (GpuLane::MovedLightSlots), uniformly sampled and through the light tree."""

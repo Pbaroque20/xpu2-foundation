@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Deterministic coordinator-side policy; no texture approximation or device dispatch.
 #pragma once
 #include "texture_cache.h"

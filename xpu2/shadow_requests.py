@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Fail-closed aggregate validation for the native borrowed-scene shadow adapter."""
 import json
 

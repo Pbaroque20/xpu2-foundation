@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
             uniform int xpu2Context[8*28];
             uniform int xpu2Mask=0;
             foreach_active (lane) {

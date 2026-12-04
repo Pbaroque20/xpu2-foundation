@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The asynchronous renderer's GPU lane, host side (spec §10, §13).
 //
 // One CUDA stream carries everything in order: chunk uploads into the mailbox
@@ -1066,6 +1068,15 @@ public:
                 attributes.dpdt = reinterpret_cast<const surface::V3*>(dpdt->pointer);
                 entry.keep.push_back(dpds);
                 entry.keep.push_back(dpdt);
+            }
+            // Its triangles' polygon corners, where the wireframe or a polygon map (WireframeMap) reads them, and the
+            // first time step's vertices they index: the GPU drew every quad's diagonal without them, where the CPU's
+            // tiles (async_cpu.h) had them (the processing soak, 2026-12-02).
+            if (!m.polyVertices.empty()) {
+                auto poly = upload(m.polyVertices.data(), m.polyVertices.size() * sizeof(U32));
+                attributes.polyVertices = reinterpret_cast<const U32*>(poly->pointer);
+                attributes.positions = reinterpret_cast<const surface::V3*>(vertices->pointer);
+                entry.keep.push_back(poly);
             }
             meshAttributes.push_back(attributes);
             entry.attributes = attributes;

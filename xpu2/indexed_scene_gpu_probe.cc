@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Real CUDA queue consuming owned indexed material packets; no native scene import.
 #include "native_lambert_queue.cc"
 #include "indexed_scene.h"

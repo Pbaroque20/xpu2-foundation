@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """More point and curve scenes: make_points_more_scenes.py <folder>. The point scenes' spheres in two parts of two
 materials (and radii a part), with screen-space radii, instanced by an instancer, shadow-linked away from the key light;
 curves with screen-space radii and instanced."""

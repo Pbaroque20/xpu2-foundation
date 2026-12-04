@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Persistent probes (rhea/DESIGN.md 18): probes that live in world space from frame to frame, the frame's Bregman Delaunay
 // triangulation over wherever they land, and the GPU's own camera rays verifying the reconstruction.
 //

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Guarded native-source patch for a stack-resident, split-phase shading probe."""
 def once(text,old,new):
     if text.count(old)!=1:raise ValueError('Unknown native boundary: '+old[:70])

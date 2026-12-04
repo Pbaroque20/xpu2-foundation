@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Mesh lights with a map shader: make_meshlight_map_scenes.py <folder> <texture.tx> <pixel samples>. The light scenes'
 arch of quads (uvs a vertex) and ring of triangles and a hexagon, their light's map_shader a checkerboard, an image
 and a world-space noise."""

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """More light test scenes: make_light_scenes2.py <folder> <texture.tx> <pixel samples>. Mesh lights, clear radius,
 shadow distances, a two-sided sphere and cylinder lights, against the same floor, wall and balls."""
 import math

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Calls the original native AVX8 sampler, EnvLight and contribution functions.
 #include <array>
 #include <fstream>

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private timing harness; unchanged prototype renderWindows path, no Modo API.
 #include "deadline_pipeline.h"
 #include <fstream>

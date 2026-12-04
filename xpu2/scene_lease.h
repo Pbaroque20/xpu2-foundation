@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Experimental batch-scoped retention. Resource must OWN its full dependency graph.
 #pragma once
 #include "shadow_request.h"

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library, shared CPU/CUDA: map bindings and the map
 // programs that evaluate them. A material's bound attributes, its combinators'
 // and its maps' own, are a list of (parameter, rule, register); a material's maps

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Real diagnostic CUDA work with synthetic owned scene data; NOT a native scene.
 #include "native_lambert_queue.cc"
 #include "scene_lease.h"

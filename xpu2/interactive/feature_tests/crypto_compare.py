@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """crypto_compare.py <ref.exr> <a.exr> [<noise.exr>]: Cryptomatte parts compared fragment by fragment.
 For each part with Cryptomatte channels: per pixel, the coverage by ID (Cryptomatte NN R/G and B/A pairs); the mean
 over pixels of sum |coverage_a(id) - coverage_ref(id)| (0: equal, 2: disjoint), the share of pixels whose leading ID

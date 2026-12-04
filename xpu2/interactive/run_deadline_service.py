@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private opt-in deadline service: progressive output, edits and failure recovery."""
 import argparse,json
 from pathlib import Path

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """xpu2_only.py <folder> <xpu2 exe> <case> [--mode N] [--name xpu2]: renders <case>-<name>.exr with XPU2 alone, from the
 case's MoonRay scene that feature_compare.py wrote (its outputs pointed at the new name)."""
 import argparse, json, shutil, subprocess, sys

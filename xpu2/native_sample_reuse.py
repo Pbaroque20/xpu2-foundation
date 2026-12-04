@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Reuse sample coordinates already owned by the current material continuation."""
 from .native_gpu_paths import once
 

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Point test scenes: make_points_scenes.py <folder>. RdlPointGeometry spheres on a floor: radii one a point, one for
 all and none, colours and texture coordinates as primitive attributes, a moved node transform, and under motion blur
 velocities, accelerations, a second vertex list (with the static case's first list kept) and a moving transform."""

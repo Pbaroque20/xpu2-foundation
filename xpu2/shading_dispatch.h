@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Experimental owned Lambert-stage dispatcher. No native RayState/TLS pointers.
 #pragma once
 #include "texture_work.h"

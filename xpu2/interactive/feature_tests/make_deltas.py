@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Test deltas for the kit scene: make_deltas.py <folder> <output folder>."""
 import sys
 from pathlib import Path

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library checks on the CPU (no renderer, no MoonRay
 // binary): every lobe's sample() must agree with its eval() at the sampled
 // direction, its pdf must integrate to at most one, and the two estimates of

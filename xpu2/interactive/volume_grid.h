@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2: VDB grids for the volumes (VdbGeometry with VdbVolume), read by xpu2_geom.dll with MoonRay's OpenVDB
 // (as geom::internal::VdbVolume reads them) and kept as NanoVDB grids, sampled as MoonRay's VDBSampler samples them:
 // OpenVDB's GridSampler over PointSampler (the nearest voxel, rounded half away from zero), BoxSampler (trilinear,

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Gates for live fused shader/contribution images and deliberate rejection."""
 from xpu2.film_evidence import validate_profile
 

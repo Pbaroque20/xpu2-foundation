@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Original C++/ISPC Lambert sample oracles. No reimplementation of either formula.
 #include <moonray/rendering/shading/bsdf/BsdfLambert.h>
 #include <moonray/rendering/pbr/sampler/IntegratorSample.h>

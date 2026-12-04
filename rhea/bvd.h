@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Bregman Voronoi diagrams over the camera frame (rhea/DESIGN.md, section 3).
 //
 // The camera frame is the domain X of Boissonnat, Nielsen and Nock's Bregman Voronoi diagrams (DCG 2010, "the paper").

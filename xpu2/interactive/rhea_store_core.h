@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhea's store of surface colours (rhea/object_warp.h ObjectStore) as both devices look it up (rhea/DESIGN.md 37): its
 // cells' layout (Entry), the hash that places them, and a ray's lookup at its first hit (lookupHit), so that the graphics
 // card answers phase one's lookups beside its first hits (launch mode 5, GpuLane::firstHits) from a copy of the store's

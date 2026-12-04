@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The arithmetic of MoonRay's adaptive error trees, shared by the host
 // (async_adaptive.h) and the GPU's pass chain (async_adaptive.cu), so both build
 // the same trees, and so the same tile masks, from the same errors.

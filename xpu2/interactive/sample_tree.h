@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private bounded CPU sample-tree/film adapter. No CUDA transport yet.
 #pragma once
 #include "path_stage.h"
@@ -21,8 +23,8 @@ class Tree {
     std::vector<Pixel> pixels_;std::vector<U64> next_;U64 started_=0,completed_=0,invalidated_=0;
     static U32 bounded(U32 value,U32 maximum){if(!value||value>maximum)throw std::invalid_argument("Film budget");return value;}
 public:
-    Tree(path::Epoch epoch,U32 pixels,U32 capacity):epoch_(epoch),roots_(bounded(capacity,65536)),pixels_(bounded(pixels,16*1024*1024)),next_(pixels){
-        if(!pixels||pixels>16*1024*1024||!capacity||capacity>65536)throw std::invalid_argument("Film budget");
+    Tree(path::Epoch epoch,U32 pixels,U32 capacity):epoch_(epoch),roots_(bounded(capacity,65536)),pixels_(bounded(pixels,16384u*16384u)),next_(pixels){
+        if(!pixels||pixels>16384u*16384u||!capacity||capacity>65536)throw std::invalid_argument("Film budget");
     }
     Status begin(U32 pixel,U64 stream,Handle& out,sample::Identity& id){
         std::lock_guard<std::mutex> lock(mutex_);

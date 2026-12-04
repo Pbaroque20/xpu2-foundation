@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """A reference image: XPU2 at the scene's own samples a pixel, rendered with several seeds and averaged.
 
 make_reference.py --build <async build> --scene <scene.rdla> --output <new folder> [--seeds 16] [--extra <.rdla>]

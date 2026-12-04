@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Bounded native sample windows; preserve per-lane sampler and contribution order."""
 from xpu2.deferred_patch import once
 

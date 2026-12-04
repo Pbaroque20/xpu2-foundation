@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Compare metadata-update cost; not a renderer or a cold-load benchmark.
 #include "indexed_scene.h"
 #include <chrono>

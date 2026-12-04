@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 # Opt-in early admission and ready-only grouped result claiming on native owner.
 from pathlib import Path
 from . import native_owned_depth as base

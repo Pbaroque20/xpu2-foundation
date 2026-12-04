@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Version-acknowledged, exclusively owned native scene replica.
 #pragma once
 #include "rdl_scene_index.h"

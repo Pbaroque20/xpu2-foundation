@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 'Opt-in opportunistic GPU admission and immediate native fallback on late results.'
 import shutil
 from pathlib import Path

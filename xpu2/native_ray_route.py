@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Opt-in small-batch GPU routing for isolated native scheduling diagnostics."""
 from .native_gpu_paths import once
 

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Actual background service admission of a frozen asset package, private only."""
 import argparse
 import json

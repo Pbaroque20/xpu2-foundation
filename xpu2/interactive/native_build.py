@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Isolated native probe compilation using the installed Windows RDL toolchain."""
 from pathlib import Path
 import shlex

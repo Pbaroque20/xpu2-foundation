@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Copied-source disjoint CPU sampling probe; does not enable the XPU2 bridge."""
 import re,shutil
 from pathlib import Path

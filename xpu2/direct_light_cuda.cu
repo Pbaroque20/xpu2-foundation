@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Experimental direct-light numerical unit. Native shadows and film remain on host.
 // Adapted from MoonRay PathIntegratorUtil.ispc / BsdfLambert / BsdfFlatDiffuse,
 // Copyright DreamWorks Animation LLC, Apache-2.0. See CUDA_SAMPLER_LICENSES.md.

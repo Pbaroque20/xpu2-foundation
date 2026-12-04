@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """XPU2's benchmark: MoonRay XPU and XPU2 on the same scenes, on this machine, timed and held to XPU2's quality gates.
 
     benchmark.py --runtime <runtime-xpu2 folder> --moonray <folder with moonray.exe> --out <folder>

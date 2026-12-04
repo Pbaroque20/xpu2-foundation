@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private larger-scene matched-quality diagnostic using the unchanged prototype."""
 import argparse,json,statistics,time,traceback
 from pathlib import Path

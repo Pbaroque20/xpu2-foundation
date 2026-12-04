@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Where an engine run's error lies: signed error maps and the error by region class.
 
 class_errors.py <run_rhea output> <reference.rgba>

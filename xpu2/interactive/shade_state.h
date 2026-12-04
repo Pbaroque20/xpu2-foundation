@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library, shared CPU/CUDA: the shading state a material
 // sees at a hit (MoonRay shading::State / Intersection, the parts XPU2's
 // geometry provides), and Intersection_adaptNormal. Derived from MoonRay

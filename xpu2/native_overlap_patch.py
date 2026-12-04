@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Optional resident-stack native CPU-light/GPU overlap; no path suspension."""
 from xpu2.profile_patch import replace
 

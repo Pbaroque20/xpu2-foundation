@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
             // Pack only the exact native Lambert subset. No lobe/scene pointer escapes.
             if (xpu2Enabled) {
                 foreach_active (lane) { xpu2Payload[(s*VLEN+lane)*40+36]=0.f; }

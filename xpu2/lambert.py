@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Native Lambert evaluation corpus and strict CUDA diagnostic expectations."""
 import gzip
 import itertools

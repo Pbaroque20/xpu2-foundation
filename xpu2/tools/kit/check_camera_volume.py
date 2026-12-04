@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """XPU2's camera-only update with a volume (an unmapped one, a fog) against a full preparation, through the kit's own
 session, headless with Modo's Python: the scene rendered, the camera moved (a delta), the update's picture beside the
 moved scene rendered whole by a fresh session, and two fresh renders for the noise floor (oiiotool --diff)."""

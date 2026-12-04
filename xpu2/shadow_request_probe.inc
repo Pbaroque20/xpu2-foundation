@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Diagnostic only: replay owned requests while this native handler holds its
 // scene synchronously. Never migrate BundledOcclRay/TLS handles to another worker.
 std::vector<unsigned char> xpu2SavedShadow;

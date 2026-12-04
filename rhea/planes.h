@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhea's virtual planes past the front hyperplane (rhea/DESIGN.md 25): the slanted planes and the back plane. The front
 // hyperplane is the probes' Bregman Delaunay triangulation over the picture (persistent.h); a pixel it does not hold for
 // is taken by a slanted plane, else by the back plane, the GPU's depths deciding each.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Coordinator-only admission for retained immutable index versions. Shared
 // buffers count once; these bytes exclude native scene objects and map metadata.
 #pragma once

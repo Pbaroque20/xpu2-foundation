@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Displaced hard edges (MOONRAY_MODO_DISPLACED_HARD_EDGES, tools/port_displaced_hard_edges.py).
 //
 // MoonRay's PolyMesh drops a displaced polygon mesh's own normals: it displaces each point once along the smooth normal

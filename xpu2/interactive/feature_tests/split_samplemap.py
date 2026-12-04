@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Split shade::sampleMap's switch (shade_mapnodes.h) into one function a case, each X2_CALL (__noinline__ on the
 device, inline on the host), the switch a dispatcher: OptiX compiles a function on one thread, and the switch with
 every case inlined was the GPU program's largest function (49,000 PTX lines). split_samplemap.py <interactive>."""

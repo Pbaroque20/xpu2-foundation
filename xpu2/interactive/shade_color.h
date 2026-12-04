@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library, shared CPU/CUDA: colour spaces and ramps.
 // Derived from MoonRay Apache-2.0 scene_rdl2 ColorSpace.isph and
 // shading/ispc/RampControl.ispc, Copyright 2023-2024 DreamWorks Animation LLC.

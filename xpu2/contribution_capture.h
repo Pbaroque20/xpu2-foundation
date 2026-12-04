@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Bounded numeric diagnostics. No native light/BSDF/arena pointer is serialized.
 namespace {
 struct ContributionCapture {

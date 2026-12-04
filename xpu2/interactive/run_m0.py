@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private M0 identity experiment, with frozen reference-only envelopes.
 
 No candidate GPU rendering or speedup claim. Exact RGBA at one worker; at twelve,

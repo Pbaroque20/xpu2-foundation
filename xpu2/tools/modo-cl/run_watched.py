@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """run_watched.py <session N> <scene folder> <tag> [--env K=V ...] [--timeout s] [--stop-after-ready s]: the XPU2 harness on
 <scene folder>/preview.rdla + preview.rdlb with the kit's Source Override env, the GPU's memory in use sampled every
 second meanwhile (nvidia-smi) and the process's own peak working set; writes <scene folder>/<tag>/ (protocol.log,

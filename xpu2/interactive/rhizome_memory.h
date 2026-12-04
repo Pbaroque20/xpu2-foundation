@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhizome's memory (RHIZOME.md, 4b): the swarm's RAM and graphics card memory as one pool. The scene's pieces (the scene
 // file's blocks, meshes, texture tiles), each named by its SHA-256, are placed on the nodes by their free memory,
 // each kept on Replicas nodes so a machine that fails loses no piece; its pieces are then copied again, from a node

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Native boundary test: compare unchanged sampler with serialized continuation.
 #include "sampler_window.h"
 #include "sampler_exchange.h"

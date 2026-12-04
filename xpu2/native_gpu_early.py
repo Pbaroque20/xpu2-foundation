@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Strict copied-source early dispatch hooks. No installed/native source edits."""
 from pathlib import Path
 from .native_gpu_paths import once,adapter as late_adapter,cpp as late_cpp

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Compare two/four separately owned native chunks without widening native math."""
 from . import native_owned_mixed as base
 from .native_gpu_paths import once

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Displaced polygon meshes MoonRay's PolyMesh makes: make_poly_displace_scenes.py <folder> <gray.tx>. A quad cube
 displaced by a noise and an image, without uvs, untessellated, camera-adaptive, in parts with one part displaced,
 reversed, with primitive attributes and a wireframe map; a cylinder with n-gon caps (a TriMesh) and a cube with a

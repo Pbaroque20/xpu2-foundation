@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // xpu2_geom.dll: MoonRay's own subdivision surface tessellation for XPU2 (xpu2_geom.h). It builds the control mesh as
 // RdlMeshGeometry's createSubdMesh does, through MoonRay's geometry library, and tessellates it with OpenSubdivMesh's
 // own tessellate (OpenSubdiv's limit surface, MoonRay's uniform or camera-adaptive edge factors), so XPU2 renders the

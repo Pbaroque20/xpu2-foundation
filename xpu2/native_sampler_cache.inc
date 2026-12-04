@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 namespace xpu2::nativepath {
 inline bool samplerCacheEnabled=false,samplerCacheVerify=false,samplerCacheMiss=false;
 inline std::atomic<uint64_t> samplerStored{0},samplerReused{0},samplerRejected{0},samplerDiscarded{0},samplerVerified{0};

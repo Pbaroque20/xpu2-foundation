@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """XPU2's validation kit: the checks an engineer runs to see that XPU2 renders what it must, each with a report.
 
     validate.py <check> --runtime <runtime-xpu2 folder> --scene <scene.rdla|.rdlb> [--scene ...] --out <folder> [options]

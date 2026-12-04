@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Data shared by the asynchronous GPU lane's host side (async_gpu.h) and its
 // OptiX program (async_gpu.cu).
 #pragma once

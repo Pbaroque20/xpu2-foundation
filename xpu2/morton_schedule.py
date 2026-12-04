@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Morton work ordering and convergence barriers for the XPU2 protocol model.
 
 This reuses the deterministic accumulator, not MoonRay's native adaptive estimator.

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 import json,sys,subprocess,traceback
 from pathlib import Path
 from native_build import build

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Diagnostic CPU/CUDA handoffs; transport is synchronous, not a renderer scheduler."""
 import hashlib
 import random

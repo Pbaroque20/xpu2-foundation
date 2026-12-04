@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhizome's jobs (RHIZOME.md, plan 13): frame ranges, a frame's files and outputs by their #### patterns, and the job
 // queue, a folder of job files a master renders one after another.
 //

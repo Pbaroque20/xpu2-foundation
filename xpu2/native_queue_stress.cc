@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Standalone stress harness for the actual diagnostic queue, not a model of it.
 #include "native_lambert_queue.cc"
 #include <array>

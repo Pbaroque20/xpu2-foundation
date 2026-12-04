@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The radial topological scan (rhea/DESIGN.md, section 2.3).
 //
 // A plan mesh (cpu::MeshData) is positions and triangles that share vertices by index, after MoonRay's tessellation and

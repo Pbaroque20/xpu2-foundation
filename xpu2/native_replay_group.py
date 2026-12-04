@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Opt-in bounded replay groups; keep byte identity and ownership checks."""
 from .native_gpu_paths import once
 

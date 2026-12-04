@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private opt-in flat triangle, multi-bounce CPU/OptiX image and lifetime checks."""
 import argparse,array,json,math
 from pathlib import Path

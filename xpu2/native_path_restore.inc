@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Included once in the copied PathIntegratorUtil.cc. Native post-shading bounce
 // restoration only; no arena, sampler, BSDF, light or RayState pointer is retained.
 #include "native_path_restore.h"

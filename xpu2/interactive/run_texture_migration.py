@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private GPU mip filtering and continuation migration; correctness, not speed."""
 import argparse,array,json,math
 from pathlib import Path

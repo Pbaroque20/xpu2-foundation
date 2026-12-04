@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Write a small textureless random-walk subsurface test scene (deterministic in vectorized mode)."""
 import math, sys
 from pathlib import Path

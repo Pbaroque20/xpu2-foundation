@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Builds rhea/tools/delaunay_test.cc (the checks of rhea/delaunay.h) with XPU2's native build.
 
     python build_delaunay_test.py <worktree root> <output folder>

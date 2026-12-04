@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private bounded shared stage transaction; no concurrent queue publication here.
 #pragma once
 #include "sample_stream.h"

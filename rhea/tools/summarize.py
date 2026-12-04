@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """One line per engine run: median times, errors against the reference, XPU2's frames beside it.
 
 summarize.py <run_rhea output> [...]"""

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhizome's node identity (RHIZOME.md, 1): an ECDSA P-256 key pair made once and kept in the node's folder, and the node's
 // unique hash, the SHA-256 of its public key. Every message a node sends is signed with its key; a receiver checks
 // the signature with the public key the node introduced itself with, and that the key hashes to the hash it claims.

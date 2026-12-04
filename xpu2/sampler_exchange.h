@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Isolated file-based native continuation endpoint; not a renderer IPC protocol.
 #pragma once
 #include "sampler_window.h"

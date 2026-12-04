@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private OptiX lane. One feeder owns this context for its entire lifetime.
 #pragma once
 #ifndef NOMINMAX

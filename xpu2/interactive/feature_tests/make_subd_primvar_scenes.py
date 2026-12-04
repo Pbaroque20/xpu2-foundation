@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Primitive attributes on subdivision surfaces and the dicing camera: make_subd_primvar_scenes.py <folder>. The subd
 cube of make_subd_scenes.py with colours by vertex, by face-vertex and by face read through AttributeMaps, a constant
 float scaling roughness, and adaptive tessellation by a dicing camera (the scene's and the geometry's)."""

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhea: a probe tracer over XPU2's asynchronous renderer (rhea/DESIGN.md).
 //
 // rhea_engine scene runtime ptx assets output [key=value ...]

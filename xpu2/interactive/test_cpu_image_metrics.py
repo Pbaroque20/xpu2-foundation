@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 import json,unittest
 from pathlib import Path
 from run_cpu_image import compare_fixture

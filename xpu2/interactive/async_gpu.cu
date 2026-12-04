@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The asynchronous GPU lane's OptiX program (spec §10, design G2).
 //
 // Each launch is a fixed-size grid. Every thread claims one sample at a time

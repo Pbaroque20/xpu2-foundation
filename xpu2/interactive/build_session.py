@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Build XPU2's own runtime for the private MoonRay for Modo test kit: its preview session (xpu2_session.cc) as
 moonray_xpu2.exe, the GPU programs and sampler tables of an asynchronous build, and the pinned reference runtime's
 libraries and scene class proxies it loads, all in one folder (the kit's runtime keeps its own, different builds of
@@ -135,6 +137,8 @@ def build_session(source, runtime, async_build, out, cpu_test=False):
         proxies.append(source / 'build/native-renderer-avx/bin/ModoProceduralMap.so.proxy')
         # And the ocean's short waves (native-port/maps/ModoOceanNormal), which XPU2 shades itself (shade_mapnodes.h).
         proxies.append(source / 'build/native-renderer-avx/bin/ModoOceanNormalMap.so.proxy')
+        # And the Texture Locator projections worked out at each point (native-port/maps/ModoProjection), shaded here too.
+        proxies.append(source / 'build/native-renderer-avx/bin/ModoProjectionMap.so.proxy')
         # And the kit's tilt-shift camera (tools/port_tilt_shift.py), which no MoonRay of the reference's has.
         proxies.append(source / 'build/native-renderer-avx/bin/TiltShiftCamera.so.proxy')
         for p in proxies:

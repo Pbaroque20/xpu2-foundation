@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Rhea's view of XPU2's camera for persistent probes (rhea/DESIGN.md 22): where a trace-space point lands in the picture
 // and its lifted depth w, the chief ray through a pixel, and a probe's tangent plane in the lifted space, for every camera
 // kind XPU2 renders but the bake camera.

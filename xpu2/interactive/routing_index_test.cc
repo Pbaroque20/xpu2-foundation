@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Real C++ immutable index; synthetic features/buffers, no native render claim.
 #include "routing_index.h"
 #include <atomic>

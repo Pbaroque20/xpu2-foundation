@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library, shared CPU/CUDA: MoonRay's BsdfBuilder, its
 // components and the lobe attenuators that layer them (shading/ispc:
 // BsdfBuilder.ispc, BsdfComponent.ispc, LobeAttenuator.ispc). Derived from

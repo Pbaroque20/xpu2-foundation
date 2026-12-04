@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library, shared CPU/CUDA: glitter's flake tables and the stochastic flakes lobe
 // (shading/ispc/bsdf/BsdfStochasticFlakes.ispc) over glitter's micro flakes. Derived from MoonRay Apache-2.0
 // (BsdfStochasticFlakes.ispc, Util.isph; moonshine lib/material/glitter Glitter.ispc computeFlakeColor;

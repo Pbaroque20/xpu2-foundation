@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The GPU program's volume module (INDEXER.md, 5): the volumes' radiance, the subsurface's and the shadow rays'
 // transmittance through volumes (async_integrator.h), as continuation callables of the path tracer: they trace, so
 // they cannot be direct callables. OptiX compiles it beside the other modules, in parallel.

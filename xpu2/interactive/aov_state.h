@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // State variable and primitive attribute AOVs (pbr/core/Aov.cc getStateVar, sampleWireframe, aovSetPrimAttrs) at a
 // hit, in MoonRay's render space (the camera's space at its first motion step; XPU2 shades in world space).
 #pragma once

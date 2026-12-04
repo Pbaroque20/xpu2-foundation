@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """The kit's volume switches: make_volume_switch_scenes.py <folder>. The emissive scenes' floor, ball and a scattering
 volume over the sky and in front of the ball, each with a modo_object_id, and a Cryptomatte output beside the beauty:
 rendered with MOONRAY_MODO_FOG_ALPHA (the volume's alpha once) and MOONRAY_MODO_CRYPTO_VOLUMES (the volume's IDs)."""

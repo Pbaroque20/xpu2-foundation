@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Isolated XPU2 direct-light v1 queue. Owned numeric packets only.
 #pragma once
 #include <unordered_map>

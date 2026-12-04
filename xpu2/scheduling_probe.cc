@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Standalone latency-hiding experiment. CPU work is synthetic, not a native path.
 #include "batched_bridge.cc"
 #include "continuation_mailbox.h"

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Plain-Python image helpers for the engine's tests: raw float32 RGBA films, PNGs and error measures.
 
 No numpy here: the pythoncore interpreter the harness uses has none. Films are XPU2's: float32 RGBA, pixel i = y * width

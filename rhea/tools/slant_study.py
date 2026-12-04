@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """How Rhea's realtime frame in XPU2's session fares by how slanted the surface is to the camera (rhea/DESIGN.md 23):
 a scene rendered as a realtime frame by the session alone with Rhea (its masks written, XPU2_SESSION_RHEA_DEBUG) and
 with XPU2, scored against a reference, each pixel binned by its facing |N.z| (the camera-space normal output's depth

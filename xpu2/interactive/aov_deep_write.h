@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Deep files as MoonRay writes them (pbr/core/DeepBuffer.cc write, writeHardSurfaceSegments and its NoMask form;
 // rndr/RenderOutputDriverImplWrite.cc deepWrite), through MoonRay's own OpenDCX library (libdeepfile): each file
 // whose outputs are all deep, its channels Z, ZBack, the subpixel mask and flags (OpenDCX 2.0 alone), A, the deep IDs

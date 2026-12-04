@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Private bounded CPU/CUDA parity qualification, not a render benchmark."""
 import argparse
 import ctypes as C

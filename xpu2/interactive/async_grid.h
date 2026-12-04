@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // The work grid and its cellular rules (spec §7-8), host side.
 //
 // The image is cut into square cells (64 px by default). Each cell holds its

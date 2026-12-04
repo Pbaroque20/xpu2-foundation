@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Raphael Tobar
 // Private XPU2 shading library: evaluating, sampling and differentiating the
 // lobes of shade_lobes.h. Derived from MoonRay Apache-2.0 (the ISPC lobes'
 // eval, sample, albedo and differentials functions), Copyright 2023-2024

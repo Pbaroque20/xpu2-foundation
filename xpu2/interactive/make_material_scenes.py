@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Raphael Tobar
 """Material fixtures for the shading library (SHADING.md): material balls, one scene per case.
 
 make_material_scenes.py --output <new folder> [--cases ...]
